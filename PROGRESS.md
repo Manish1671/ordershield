@@ -2,6 +2,49 @@
 
 ## Done
 
+### Phase 1: Data model, auth and tenancy (2026-12-05)
+
+- **Prisma 7.10.1** in `apps/api` (`prisma.config.ts`, `@prisma/adapter-pg`, client generated to
+  `src/generated`). 15 tables: brands, users, sessions, api_keys, stores, customers, addresses,
+  orders, order_items, risk_assessments, rules, order_actions, verifications, order_events,
+  outcomes. Two migrations: `init` (generated) and `integrity_constraints` (hand-written CHECKs for
+  score 0–100, non-negative money, positive quantity, PIN code and E.164 formats, lowercase email;
+  trigger making `order_events` append-only).
+- **Tenant isolation:** `AsyncLocalStorage` tenant context + Prisma client extension
+  (`TENANT_PRISMA`) that ANDs `brandId` into every where, stamps it on every create, forbids
+  moving rows between brands, refuses raw SQL and unknown operations, and throws with no context.
+  `TenantContextInterceptor` sets the context from the authenticated principal. Composite
+  `(parentId, brandId)` foreign keys make cross-brand references impossible even for the unscoped
+  client.
+- **Auth:** `POST /auth/signup` (creates Brand + OWNER), `/auth/login`, `/auth/refresh`,
+  `/auth/logout`, `GET /auth/me`. argon2id passwords; 15-min HS256 access JWT in an httpOnly
+  `SameSite=Lax` cookie; opaque 30-day refresh token in an httpOnly `SameSite=Strict` cookie scoped
+  to `/auth`, stored as SHA-256, rotated on every use with reuse detection (replay revokes the
+  family). Login runs a dummy argon2 verify for unknown emails so timing does not reveal accounts.
+- **API keys:** `GET/POST /api-keys`, `DELETE /api-keys/:id`. Format `osk_<12 hex>_<256-bit>`,
+  shown once, stored as SHA-256, `lastUsedAt` tracked (1-minute resolution), revocable.
+  `@ApiKeyAuth()` guard (`Authorization: Bearer` or `X-API-Key`); first machine endpoint
+  `GET /integrations/whoami`.
+- **Roles:** global `AuthGuard` (routes are user-only unless `@Public()`/`@ApiKeyAuth()`, so a
+  missing decorator fails closed) + `RolesGuard` for `@Roles(...)`; VIEWER can list keys, only
+  OWNER/ADMIN can create/revoke; API keys never satisfy a role.
+- **Seed:** `pnpm db:seed` upserts "Demo Brand (synthetic)" + OWNER from `SEED_OWNER_*`
+  (dev-only values in `.env.example`); refuses to run with `NODE_ENV=production`.
+- Health DB probe now uses Prisma; compose runs `prisma migrate deploy` before starting the api;
+  shared package gained auth/API-key zod schemas.
+- **Tests:** api has 59 Vitest tests, including 16 DB-backed tenant-isolation tests (every model;
+  findUnique by id and by other unique keys, OR/explicit-brandId widening, includes, aggregate,
+  groupBy, update/delete/upsert, creates for another brand, raw SQL, composite-FK rejection,
+  append-only trigger, CHECKs, concurrent contexts) and HTTP e2e tests for auth, API keys, roles
+  and cross-tenant access. They run against an auto-created `ordershield_test` database.
+
+**Verified on 2026-12-05:** both migrations applied to the dev database; `pnpm db:seed` ran twice
+(idempotent). `docker compose up --build` brought all six containers to `healthy` (the api applies
+migrations on start). Against the containerized api: login as the seeded owner, `/auth/me`, create
+an API key, `/integrations/whoami` with it, revoke it (then 401), refresh, logout (then 401) all
+behaved as expected. `pnpm lint`, `pnpm typecheck`, `pnpm test` (76 TS tests + 2 pytest) and
+`pnpm format:check` pass.
+
 ### Phase 0: Setup (2026-12-05)
 
 - pnpm workspaces + Turborepo monorepo with root scripts `dev`, `build`, `lint`, `test`,
@@ -29,14 +72,12 @@ showed the startup `ping` job being processed. `pnpm lint`, `pnpm typecheck`, `p
 
 ## Next
 
-**Phase 1: Data model + auth + tenancy**
+**Phase 2: Order ingestion + simulator**
 
-- Add Prisma to `apps/api` (schema, migrations, seed); core tables: Brand (tenant), User,
-  Membership, ApiKey, Order, Customer, Address.
-- Central tenant isolation (e.g. a Prisma client extension that injects `brandId` from request
-  context, plus Postgres row-level security as a backstop) with tests proving cross-tenant reads fail.
-- Auth: merchant login (sessions or JWT) + per-brand API keys for webhooks.
-- Switch the api health DB probe from `pg` to Prisma.
+- Store CRUD (webhook secret generated, encrypted at rest with AES-256-GCM).
+- Webhook endpoint authenticated by API key + HMAC signature; idempotent upsert on
+  `(storeId, externalId)`; normalize phone to E.164; write `order.received` OrderEvent.
+- Simulator generates realistic synthetic Indian orders (labelled synthetic) and posts them.
 
 ## Known issues
 
@@ -47,16 +88,40 @@ showed the startup `ping` job being processed. `pnpm lint`, `pnpm typecheck`, `p
 - Local Python on the dev machine is 3.14 while the Docker image (the target) is 3.12;
   `requires-python >= 3.12` and ruff/mypy target 3.12.
 
+- Integration tests need Postgres running (`pnpm infra:up`); `pnpm test` fails fast with a clear
+  message otherwise.
+- No rate limiting on login/signup yet (planned with the Phase 9 hardening).
+- Access-token role/brand claims can be up to 15 minutes stale after a role change (refresh
+  re-reads the user). Acceptable now; revisit if user management lands.
+- `ApiKey.createdById`, `OrderAction.ruleId` and `Verification.actionId` are plain (non-composite)
+  FKs because they are nullable with `SET NULL`; only server code sets them, from the current tenant.
+- Postgres row-level security is not enabled yet (see decisions log).
+
 ## Decisions log
 
-| Date       | Decision                                                                      | Why                                                                                                      |
-| ---------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| 2026-12-05 | TypeScript pinned to 6.0.x (not 7)                                            | typescript-eslint 8.x supports `<6.1`.                                                                   |
-| 2026-12-05 | ESLint pinned to 9.x (not 10)                                                 | eslint-config-next's react/import/jsx-a11y plugins do not support ESLint 10 yet.                         |
-| 2026-12-05 | Vitest for all TS tests (NestJS via `unplugin-swc`)                           | One test runner across the monorepo; SWC emits the decorator metadata Nest DI needs.                     |
-| 2026-12-05 | Prisma deferred to Phase 1; Phase 0 api health uses `pg` + `ioredis` directly | Phase 0 has no data model; Prisma 7 setup belongs with the schema work.                                  |
-| 2026-12-05 | Node packages compile to CommonJS (`module: NodeNext`)                        | Simplest interop for NestJS and for Next consuming `@ordershield/shared`.                                |
-| 2026-12-05 | Worker exposes health via a plain `node:http` server                          | It is a standalone Nest context with no HTTP layer; keeps it lightweight.                                |
-| 2026-12-05 | Simulator is behind a compose `tools` profile                                 | It is a one-shot CLI, not a long-running service; `docker compose up` would otherwise show it as exited. |
-| 2026-12-05 | Python scripts run through `services/risk/scripts/py.mjs`                     | Lets turbo run ruff/mypy/pytest from the venv identically on Windows and Unix.                           |
-| 2026-12-05 | Starlette test client uses `httpx2`                                           | Starlette deprecated `httpx` for its TestClient.                                                         |
+| Date       | Decision                                                                      | Why                                                                                                                      |
+| ---------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-05 | TypeScript pinned to 6.0.x (not 7)                                            | typescript-eslint 8.x supports `<6.1`.                                                                                   |
+| 2026-12-05 | ESLint pinned to 9.x (not 10)                                                 | eslint-config-next's react/import/jsx-a11y plugins do not support ESLint 10 yet.                                         |
+| 2026-12-05 | Vitest for all TS tests (NestJS via `unplugin-swc`)                           | One test runner across the monorepo; SWC emits the decorator metadata Nest DI needs.                                     |
+| 2026-12-05 | Prisma deferred to Phase 1; Phase 0 api health uses `pg` + `ioredis` directly | Phase 0 has no data model; Prisma 7 setup belongs with the schema work.                                                  |
+| 2026-12-05 | Node packages compile to CommonJS (`module: NodeNext`)                        | Simplest interop for NestJS and for Next consuming `@ordershield/shared`.                                                |
+| 2026-12-05 | Worker exposes health via a plain `node:http` server                          | It is a standalone Nest context with no HTTP layer; keeps it lightweight.                                                |
+| 2026-12-05 | Simulator is behind a compose `tools` profile                                 | It is a one-shot CLI, not a long-running service; `docker compose up` would otherwise show it as exited.                 |
+| 2026-12-05 | Python scripts run through `services/risk/scripts/py.mjs`                     | Lets turbo run ruff/mypy/pytest from the venv identically on Windows and Unix.                                           |
+| 2026-12-05 | Starlette test client uses `httpx2`                                           | Starlette deprecated `httpx` for its TestClient.                                                                         |
+| 2026-12-05 | Prisma 7.10.1 (stable) rather than 8.0 RC                                     | 8.0 is still a release candidate on npm.                                                                                 |
+| 2026-12-05 | `brandId` on every tenant table, including children                           | Uniform central scoping; ready for RLS later without reshaping tables.                                                   |
+| 2026-12-05 | Composite `(parentId, brandId)` FKs on child tables                           | The database itself rejects cross-brand references, so nested includes/creates cannot leak.                              |
+| 2026-12-05 | Tenant scoping via AsyncLocalStorage + Prisma extension; fails closed         | Isolation is enforced centrally, not remembered per query; no context means an error, not unscoped data.                 |
+| 2026-12-05 | Postgres RLS deferred to Phase 9                                              | With Prisma it needs every query wrapped in a transaction that sets the tenant; extension + composite FKs cover Phase 1. |
+| 2026-12-05 | Money as integer paise; IDs UUIDv7                                            | No float rounding; time-ordered IDs keep index inserts local and are safe to expose.                                     |
+| 2026-12-05 | User belongs to one brand (no Membership table); email globally unique        | Matches the Phase 1 brief; login needs only email + password.                                                            |
+| 2026-12-05 | Access JWT (15 min) + opaque rotating refresh token in a Session table        | Short-lived stateless auth with server-side revocation and reuse detection.                                              |
+| 2026-12-05 | SHA-256 for API keys/refresh tokens, argon2id for passwords                   | High-entropy secrets need no slow hash and get an indexed lookup; passwords do.                                          |
+| 2026-12-05 | Store webhook secret encrypted, not hashed                                    | It must be readable to verify HMAC signatures.                                                                           |
+| 2026-12-05 | `OrderEvent.type` is a string, append-only via trigger                        | New event kinds need no migration; history cannot be rewritten.                                                          |
+| 2026-12-05 | Order status (pre-ship flow) separate from Outcome (delivered/RTO/cancelled)  | Keeps OrderShield's workflow state apart from the final result used for analytics/ML.                                    |
+| 2026-12-05 | Routes require a user session unless decorated                                | A forgotten decorator fails closed.                                                                                      |
+| 2026-12-05 | `jose` for JWTs instead of `@nestjs/jwt`                                      | Small, standards-focused, no Nest-version peer coupling.                                                                 |
+| 2026-12-05 | api integration tests use a real Postgres (`ordershield_test`)                | Tenant-isolation guarantees are only meaningful when proven against the database.                                        |

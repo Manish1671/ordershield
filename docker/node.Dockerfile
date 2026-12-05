@@ -4,7 +4,9 @@
 FROM node:24-alpine AS base
 ENV NEXT_TELEMETRY_DISABLED=1 \
     TURBO_TELEMETRY_DISABLED=1
-RUN npm install --global pnpm@11.25.0
+# openssl: required by the Prisma schema engine for `prisma migrate deploy` on Alpine.
+RUN apk add --no-cache openssl \
+    && npm install --global pnpm@11.25.0
 WORKDIR /repo
 
 # Fetch dependencies from the lockfile alone so this layer caches across code changes.

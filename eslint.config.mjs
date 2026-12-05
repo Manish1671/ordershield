@@ -14,6 +14,7 @@ export default tseslint.config(
       "**/coverage/**",
       "**/.turbo/**",
       "**/.venv/**",
+      "**/src/generated/**",
     ],
   },
   js.configs.recommended,

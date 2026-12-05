@@ -1,0 +1,50 @@
+/**
+ * Development seed: one demo brand with an OWNER user. Idempotent (safe to re-run).
+ * The brand is labelled synthetic; it holds no real merchant data.
+ *
+ * Credentials come from SEED_OWNER_EMAIL / SEED_OWNER_PASSWORD (dev values in .env.example).
+ * Run: pnpm db:seed
+ */
+import { hashPassword } from "../src/auth/password";
+import { createPrismaClient } from "../src/prisma/prisma";
+
+const DEMO_SLUG = "demo-brand";
+
+async function main(): Promise<void> {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Refusing to seed demo credentials with NODE_ENV=production");
+  }
+  const email = process.env.SEED_OWNER_EMAIL?.trim().toLowerCase();
+  const password = process.env.SEED_OWNER_PASSWORD;
+  if (!email || !password) {
+    throw new Error(
+      "Set SEED_OWNER_EMAIL and SEED_OWNER_PASSWORD (copy .env.example to .env for dev values)",
+    );
+  }
+  if (password.length < 12) throw new Error("SEED_OWNER_PASSWORD must be at least 12 characters");
+
+  const prisma = createPrismaClient(
+    process.env.DATABASE_URL ?? "postgresql://ordershield:ordershield@localhost:5432/ordershield",
+  );
+  try {
+    const brand = await prisma.brand.upsert({
+      where: { slug: DEMO_SLUG },
+      create: { name: "Demo Brand (synthetic)", slug: DEMO_SLUG },
+      update: {},
+    });
+    const passwordHash = await hashPassword(password);
+    const user = await prisma.user.upsert({
+      where: { email },
+      create: { brandId: brand.id, email, name: "Demo Owner", passwordHash, role: "OWNER" },
+      update: { brandId: brand.id, passwordHash, role: "OWNER" },
+    });
+    console.log(`Seeded brand "${brand.name}" (${brand.slug}) with OWNER ${user.email}`);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exit(1);
+});

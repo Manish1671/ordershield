@@ -1,5 +1,5 @@
 import { Redis } from "ioredis";
-import { Pool } from "pg";
+import type { PrismaClient } from "../generated/prisma/client";
 
 /** A named probe for an external dependency. Resolves true when reachable. */
 export interface DependencyCheck {
@@ -10,19 +10,19 @@ export interface DependencyCheck {
 
 export const DEPENDENCY_CHECKS = Symbol("DEPENDENCY_CHECKS");
 
-export function postgresCheck(url: string): DependencyCheck {
-  const pool = new Pool({ connectionString: url, max: 1, connectionTimeoutMillis: 2000 });
+export function postgresCheck(prisma: PrismaClient): DependencyCheck {
   return {
     name: "database",
     async check() {
       try {
-        await pool.query("SELECT 1");
+        await prisma.$queryRaw`SELECT 1`;
         return true;
       } catch {
         return false;
       }
     },
-    close: () => pool.end(),
+    // The client is owned (and disconnected) by PrismaModule.
+    close: async () => undefined,
   };
 }
 

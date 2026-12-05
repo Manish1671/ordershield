@@ -3,9 +3,12 @@ packages:
   - packages/*
   - services/*
 allowBuilds:
+  "@prisma/engines": true
   "@swc/core": true
+  argon2: true
   esbuild: true
   msgpackr-extract: true
+  prisma: true
 minimumReleaseAgeExclude:
   - "@swc/core-darwin-arm64@1.16.30"
   - "@swc/core-darwin-x64@1.16.30"

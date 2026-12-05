@@ -1,0 +1,478 @@
+// OrderShield data model.
+//
+// Conventions
+// - Every tenant-owned table has `brandId`. Tenant scoping is applied centrally by the Prisma
+//   client extension in src/tenancy (never by hand in a query).
+// - Child rows reference their parent through a composite foreign key (parentId, brandId) ->
+//   (id, brandId), so the database itself rejects a row whose brandId differs from its parent's.
+// - Money is stored as integer paise (1 INR = 100 paise): no floating point, no rounding drift.
+// - IDs are UUIDv7: globally unique, safe to expose, and time-ordered so B-tree inserts stay local.
+// - Table names are snake_case plurals via @@map; Prisma model names stay PascalCase.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Tenancy and access ──────────────────────────────────────────────────────
+
+/// A merchant brand. The tenant root: not itself tenant-scoped.
+model Brand {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     User[]
+  sessions  Session[]
+  apiKeys   ApiKey[]
+  stores    Store[]
+  customers Customer[]
+  addresses Address[]
+  orders    Order[]
+  rules     Rule[]
+
+  @@map("brands")
+}
+
+enum UserRole {
+  OWNER
+  ADMIN
+  VIEWER
+}
+
+/// A dashboard user. Belongs to exactly one brand.
+model User {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  brandId      String    @db.Uuid
+  /// Stored lowercased. Globally unique so login needs only email + password.
+  email        String    @unique
+  name         String
+  /// argon2id hash.
+  passwordHash String
+  role         UserRole
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  brand    Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  sessions Session[]
+  apiKeys  ApiKey[]
+
+  @@unique([id, brandId])
+  @@index([brandId])
+  @@map("users")
+}
+
+/// One refresh-token chain (a login on one device). The refresh token rotates on every use;
+/// presenting an already-rotated token revokes the whole family (token theft detection).
+model Session {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  brandId          String    @db.Uuid
+  userId           String    @db.Uuid
+  /// Groups every rotation of one login.
+  familyId         String    @db.Uuid
+  /// SHA-256 of the refresh token. The raw token only ever lives in the httpOnly cookie.
+  refreshTokenHash String    @unique
+  expiresAt        DateTime
+  /// Set when rotated, logged out, or revoked for reuse.
+  revokedAt        DateTime?
+  userAgent        String?
+  ip               String?
+  createdAt        DateTime  @default(now())
+
+  brand Brand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId, brandId], references: [id, brandId], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("sessions")
+}
+
+/// A machine credential for webhooks and server-to-server calls. Shown once, stored hashed.
+model ApiKey {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  brandId     String    @db.Uuid
+  name        String
+  /// Public, non-secret start of the key (e.g. "osk_3f9a2c1b"), shown in lists and used for lookup.
+  prefix      String    @unique
+  /// SHA-256 of the full key. Keys are 256-bit random, so a fast hash is safe (no dictionary to attack).
+  keyHash     String    @unique
+  createdById String?   @db.Uuid
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  brand     Brand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([brandId])
+  @@map("api_keys")
+}
+
+// ─── Stores and customers ────────────────────────────────────────────────────
+
+enum StorePlatform {
+  SHOPIFY
+  WOOCOMMERCE
+  CUSTOM
+  SIMULATOR
+}
+
+/// A brand's connected storefront. Orders arrive per store.
+model Store {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  brandId          String        @db.Uuid
+  name             String
+  platform         StorePlatform
+  /// Store's own domain or identifier on its platform, if any.
+  externalRef      String?
+  /// HMAC secret for verifying inbound webhooks. Must be readable to verify signatures, so it is
+  /// encrypted at rest (AES-256-GCM, key from env) rather than hashed.
+  webhookSecretEnc String
+  isActive         Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  brand  Brand   @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@unique([id, brandId])
+  @@index([brandId])
+  @@map("stores")
+}
+
+/// An end customer of a brand. The same person buying from two brands is two Customers:
+/// brands never share customer data.
+model Customer {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  brandId   String   @db.Uuid
+  /// E.164, normalized on write (e.g. "+919876543210"). The identity key within a brand.
+  phoneE164 String
+  email     String?
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  brand     Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  addresses Address[]
+  orders    Order[]
+
+  @@unique([id, brandId])
+  @@unique([brandId, phoneE164])
+  @@index([brandId, email])
+  @@map("customers")
+}
+
+/// A shipping address. Treated as immutable: when a customer edits their address, a new row is
+/// written and the order repointed, so the original stays in history for analysis.
+model Address {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  brandId      String   @db.Uuid
+  customerId   String   @db.Uuid
+  name         String?
+  line1        String
+  line2        String?
+  landmark     String?
+  city         String
+  state        String
+  /// Six-digit Indian PIN code, kept as text (leading zeros, never used in arithmetic).
+  pincode      String   @db.Char(6)
+  country      String   @default("IN") @db.Char(2)
+  /// Filled by the risk service (Phase 3): 0-100 completeness score.
+  qualityScore Int?
+  createdAt    DateTime @default(now())
+
+  brand    Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId, brandId], references: [id, brandId], onDelete: Cascade)
+  orders   Order[]
+
+  @@unique([id, brandId])
+  @@index([customerId])
+  @@index([brandId, pincode])
+  @@map("addresses")
+}
+
+// ─── Orders ──────────────────────────────────────────────────────────────────
+
+enum PaymentMethod {
+  COD
+  PREPAID
+}
+
+/// Where the order is in OrderShield's pre-shipping flow. The final delivery result lives in Outcome.
+enum OrderStatus {
+  /// Ingested, not yet scored.
+  RECEIVED
+  /// Scored and rules applied; nothing required of the customer.
+  APPROVED
+  /// Waiting on the customer to confirm, fix the address or pay online.
+  AWAITING_CUSTOMER
+  /// Customer confirmed (or no verification was needed and the brand released it).
+  CONFIRMED
+  /// Held for manual review by the merchant.
+  ON_HOLD
+  /// Cancelled before shipping (by customer, merchant or rule).
+  CANCELLED
+  /// Handed to the courier.
+  SHIPPED
+}
+
+model Order {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  brandId           String        @db.Uuid
+  storeId           String        @db.Uuid
+  customerId        String        @db.Uuid
+  shippingAddressId String        @db.Uuid
+  /// The order's id on the store's platform. Unique per store, so webhook redelivery is idempotent.
+  externalId        String
+  /// Human-facing order number from the store (e.g. "#1042"), if different from externalId.
+  orderNumber       String?
+  /// Order total in paise.
+  amountPaise       Int
+  currency          String        @default("INR") @db.Char(3)
+  paymentMethod     PaymentMethod
+  status            OrderStatus   @default(RECEIVED)
+  /// When the customer placed it on the store (may precede ingestion).
+  placedAt          DateTime
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  brand           Brand            @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  store           Store            @relation(fields: [storeId, brandId], references: [id, brandId], onDelete: Restrict)
+  customer        Customer         @relation(fields: [customerId, brandId], references: [id, brandId], onDelete: Restrict)
+  shippingAddress Address          @relation(fields: [shippingAddressId, brandId], references: [id, brandId], onDelete: Restrict)
+  items           OrderItem[]
+  riskAssessments RiskAssessment[]
+  actions         OrderAction[]
+  verifications   Verification[]
+  events          OrderEvent[]
+  outcome         Outcome?
+
+  @@unique([id, brandId])
+  @@unique([storeId, externalId])
+  @@index([brandId, createdAt(sort: Desc)])
+  @@index([brandId, status])
+  @@index([customerId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  brandId        String  @db.Uuid
+  orderId        String  @db.Uuid
+  sku            String?
+  name           String
+  quantity       Int
+  unitPricePaise Int
+
+  order Order @relation(fields: [orderId, brandId], references: [id, brandId], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+enum RiskBand {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+/// One scoring of an order. An order can be rescored (e.g. after an address fix); the latest row
+/// is current and earlier rows stay as history.
+model RiskAssessment {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  brandId      String   @db.Uuid
+  orderId      String   @db.Uuid
+  /// 0-100 (CHECK constraint in the migration).
+  score        Int
+  band         RiskBand
+  /// Human-readable reasons: [{ code, message, weight }].
+  reasons      Json
+  /// Inputs the score was computed from, kept for audit and as ML training data (Phase 8).
+  features     Json?
+  /// e.g. "rules-v1", later "ml-2027-01-15".
+  modelVersion String
+  createdAt    DateTime @default(now())
+
+  order Order @relation(fields: [orderId, brandId], references: [id, brandId], onDelete: Cascade)
+
+  @@index([orderId, createdAt(sort: Desc)])
+  @@index([brandId, band])
+  @@map("risk_assessments")
+}
+
+// ─── Rules and actions ───────────────────────────────────────────────────────
+
+/// A brand-defined rule, e.g. "if risk > 70 and amount > 1500 then verify + offer prepaid".
+model Rule {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  brandId     String   @db.Uuid
+  name        String
+  description String?
+  /// Lower runs first.
+  priority    Int      @default(100)
+  enabled     Boolean  @default(true)
+  /// Condition tree, validated by a zod schema in packages/shared (Phase 4).
+  conditions  Json
+  /// Ordered list of actions to take when the conditions match.
+  actions     Json
+  /// Stop evaluating lower-priority rules after this one matches.
+  stopOnMatch Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  brand        Brand         @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  orderActions OrderAction[]
+
+  @@unique([id, brandId])
+  @@index([brandId, enabled, priority])
+  @@map("rules")
+}
+
+enum ActionType {
+  REQUIRE_VERIFICATION
+  OFFER_PREPAID
+  REQUEST_ADDRESS_FIX
+  HOLD
+  AUTO_CANCEL
+  FLAG
+}
+
+enum ActionStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  SKIPPED
+}
+
+/// Something OrderShield decided to do for an order, usually because a rule matched.
+model OrderAction {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  brandId      String       @db.Uuid
+  orderId      String       @db.Uuid
+  /// Null when taken manually by a merchant.
+  ruleId       String?      @db.Uuid
+  type         ActionType
+  status       ActionStatus @default(PENDING)
+  /// Action parameters, e.g. { discountPaise: 5000 } for OFFER_PREPAID.
+  params       Json?
+  scheduledFor DateTime?
+  executedAt   DateTime?
+  error        String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  order         Order          @relation(fields: [orderId, brandId], references: [id, brandId], onDelete: Cascade)
+  rule          Rule?          @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  verifications Verification[]
+
+  @@index([orderId])
+  @@index([brandId, status, scheduledFor])
+  @@map("order_actions")
+}
+
+enum VerificationChannel {
+  WHATSAPP
+  SMS
+  EMAIL
+}
+
+enum VerificationStatus {
+  PENDING
+  SENT
+  CONFIRMED
+  CANCELLED
+  ADDRESS_UPDATED
+  EXPIRED
+  FAILED
+}
+
+/// A customer-facing verification request: the message with Confirm / Cancel / Edit address and
+/// its public link. Reminders are counted here; each send is also an OrderEvent.
+model Verification {
+  id            String              @id @default(uuid(7)) @db.Uuid
+  brandId       String              @db.Uuid
+  orderId       String              @db.Uuid
+  actionId      String?             @db.Uuid
+  channel       VerificationChannel
+  status        VerificationStatus  @default(PENDING)
+  /// SHA-256 of the token in the public link. Lookup by hash; the raw token is only in the message.
+  tokenHash     String              @unique
+  expiresAt     DateTime
+  remindersSent Int                 @default(0)
+  respondedAt   DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  order  Order        @relation(fields: [orderId, brandId], references: [id, brandId], onDelete: Cascade)
+  action OrderAction? @relation(fields: [actionId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([status, expiresAt])
+  @@map("verifications")
+}
+
+// ─── Timeline and outcomes ───────────────────────────────────────────────────
+
+enum ActorType {
+  SYSTEM
+  USER
+  CUSTOMER
+  API_KEY
+  STORE
+}
+
+/// Append-only timeline of everything that happens to an order. A database trigger rejects
+/// UPDATE; rows are only ever inserted (and removed only when their order or brand is deleted).
+model OrderEvent {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  brandId   String    @db.Uuid
+  orderId   String    @db.Uuid
+  /// Dotted event name, e.g. "order.received", "risk.scored", "verification.sent".
+  /// A string (typed as a union in packages/shared) so new event kinds need no migration.
+  type      String
+  actorType ActorType
+  actorId   String?
+  payload   Json?
+  createdAt DateTime  @default(now())
+
+  order Order @relation(fields: [orderId, brandId], references: [id, brandId], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@index([brandId, type, createdAt])
+  @@map("order_events")
+}
+
+enum OutcomeStatus {
+  DELIVERED
+  RTO
+  CANCELLED
+}
+
+/// The final result of an order, recorded once it is known (courier update, merchant, simulator).
+model Outcome {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  brandId    String        @db.Uuid
+  /// One outcome per order (unique with brandId; orderId alone already implies the brand).
+  orderId    String        @db.Uuid
+  status     OutcomeStatus
+  reason     String?
+  /// Where the outcome came from, e.g. "courier", "merchant", "simulator".
+  source     String
+  occurredAt DateTime
+  createdAt  DateTime      @default(now())
+
+  order Order @relation(fields: [orderId, brandId], references: [id, brandId], onDelete: Cascade)
+
+  @@unique([orderId, brandId])
+  @@index([brandId, status, occurredAt])
+  @@map("outcomes")
+}

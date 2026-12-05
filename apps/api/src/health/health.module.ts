@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 import { APP_CONFIG, type AppConfig } from "../config";
+import type { PrismaClient } from "../generated/prisma/client";
+import { SYSTEM_PRISMA } from "../prisma/prisma";
 import { DEPENDENCY_CHECKS, postgresCheck, redisCheck } from "./dependency-checks";
 import { HealthController } from "./health.controller";
 import { HealthService } from "./health.service";
@@ -10,9 +12,9 @@ import { HealthService } from "./health.service";
     HealthService,
     {
       provide: DEPENDENCY_CHECKS,
-      inject: [APP_CONFIG],
-      useFactory: (config: AppConfig) => [
-        postgresCheck(config.DATABASE_URL),
+      inject: [APP_CONFIG, SYSTEM_PRISMA],
+      useFactory: (config: AppConfig, prisma: PrismaClient) => [
+        postgresCheck(prisma),
         redisCheck(config.REDIS_URL),
       ],
     },

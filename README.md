@@ -17,16 +17,21 @@ Docker).
 docker compose up --build
 
 # Or local dev with hot reload
+cp .env.example .env
 pnpm install
 pnpm setup:py
 pnpm infra:up      # postgres + redis
+pnpm db:migrate    # apply migrations
+pnpm db:seed       # demo brand + owner (dev credentials in .env.example)
 pnpm dev
 ```
 
 Health endpoints: web <http://localhost:3000/api/health>, api <http://localhost:4000/health>,
 worker <http://localhost:4100/health>, risk <http://localhost:8000/health>.
 
-Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`.
+Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`. The api tests run against a real Postgres
+(a separate `ordershield_test` database, created and migrated automatically), so start it first
+with `pnpm infra:up`.
 
 ## Repository layout
 

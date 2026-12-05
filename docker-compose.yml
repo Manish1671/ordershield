@@ -39,9 +39,19 @@ services:
 
   api:
     <<: *node-app
-    command: ["node", "apps/api/dist/main.js"]
+    # Apply pending migrations, then start the API.
+    command:
+      [
+        "sh",
+        "-c",
+        "cd apps/api && pnpm exec prisma migrate deploy && cd /repo && node apps/api/dist/main.js",
+      ]
     environment:
       API_PORT: 4000
+      # Local dev stack: plain-HTTP cookies and the dev JWT secret are allowed here, never in production.
+      NODE_ENV: development
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-only-insecure-jwt-secret-change-me-0000}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
       DATABASE_URL: postgresql://${POSTGRES_USER:-ordershield}:${POSTGRES_PASSWORD:-ordershield}@postgres:5432/${POSTGRES_DB:-ordershield}
       REDIS_URL: redis://redis:6379
       RISK_SERVICE_URL: http://risk:8000

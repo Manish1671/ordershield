@@ -1,6 +1,12 @@
 import { Global, Module } from "@nestjs/common";
+import { APP_INTERCEPTOR } from "@nestjs/core";
+import { ApiKeysModule } from "./api-keys/api-keys.module";
+import { AuthModule } from "./auth/auth.module";
 import { APP_CONFIG, loadConfig } from "./config";
 import { HealthModule } from "./health/health.module";
+import { IntegrationsModule } from "./integrations/integrations.module";
+import { PrismaModule } from "./prisma/prisma.module";
+import { TenantContextInterceptor } from "./tenancy/tenant-context.interceptor";
 
 @Global()
 @Module({
@@ -10,6 +16,14 @@ import { HealthModule } from "./health/health.module";
 class ConfigModule {}
 
 @Module({
-  imports: [ConfigModule, HealthModule],
+  imports: [
+    ConfigModule,
+    PrismaModule,
+    AuthModule,
+    ApiKeysModule,
+    IntegrationsModule,
+    HealthModule,
+  ],
+  providers: [{ provide: APP_INTERCEPTOR, useClass: TenantContextInterceptor }],
 })
 export class AppModule {}

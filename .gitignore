@@ -39,3 +39,6 @@ Thumbs.db
 *.log
 npm-debug.log*
 pnpm-debug.log*
+
+# Prisma generated client (rebuilt by `prisma generate` on install)
+apps/api/src/generated/

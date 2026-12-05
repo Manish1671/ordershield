@@ -17,7 +17,10 @@
     "setup:py": "pnpm --filter @ordershield/risk run setup",
     "infra:up": "docker compose up -d postgres redis",
     "docker:up": "docker compose up --build",
-    "docker:down": "docker compose down"
+    "docker:down": "docker compose down",
+    "db:migrate": "pnpm --filter @ordershield/api db:migrate",
+    "db:deploy": "pnpm --filter @ordershield/api db:deploy",
+    "db:seed": "pnpm --filter @ordershield/api db:seed"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
