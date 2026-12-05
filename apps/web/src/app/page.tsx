@@ -7,6 +7,11 @@ export default function HomePage() {
         Risk scoring, address intelligence and customer verification for D2C brands. The merchant
         dashboard is coming in a later phase.
       </p>
+      <p>
+        <a href="/login" className="font-medium text-emerald-700 underline">
+          Merchant sign in
+        </a>
+      </p>
     </main>
   );
 }

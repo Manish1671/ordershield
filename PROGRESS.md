@@ -30,6 +30,8 @@
   OWNER/ADMIN can create/revoke; API keys never satisfy a role.
 - **Seed:** `pnpm db:seed` upserts "Demo Brand (synthetic)" + OWNER from `SEED_OWNER_*`
   (dev-only values in `.env.example`); refuses to run with `NODE_ENV=production`.
+- Minimal `/login` page in `apps/web` (sign in, shows the session, sign out; tries the refresh
+  cookie on load) for testing the auth flow in a browser. The real dashboard UI is Phase 7.
 - Health DB probe now uses Prisma; compose runs `prisma migrate deploy` before starting the api;
   shared package gained auth/API-key zod schemas.
 - **Tests:** api has 59 Vitest tests, including 16 DB-backed tenant-isolation tests (every model;
