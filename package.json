@@ -1,0 +1,32 @@
+{
+  "name": "ordershield",
+  "private": true,
+  "description": "Multi-tenant SaaS that reduces failed cash-on-delivery (RTO) orders for Indian D2C brands.",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "setup:py": "pnpm --filter @ordershield/risk run setup",
+    "infra:up": "docker compose up -d postgres redis",
+    "docker:up": "docker compose up --build",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "turbo": "^2.11.13",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

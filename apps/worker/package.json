@@ -1,0 +1,34 @@
+{
+  "name": "@ordershield/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "BullMQ queue processors (messaging, reminders, scoring jobs) in a standalone NestJS process.",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@nestjs/bullmq": "^12.0.2",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@ordershield/shared": "workspace:*",
+    "bullmq": "^6.7.12",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "^12.6.3",
+    "@swc/core": "^1.16.30",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

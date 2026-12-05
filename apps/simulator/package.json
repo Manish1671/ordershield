@@ -1,0 +1,27 @@
+{
+  "name": "@ordershield/simulator",
+  "version": "0.0.0",
+  "private": true,
+  "description": "CLI that generates synthetic Indian D2C orders and sends them to the OrderShield webhook API.",
+  "bin": {
+    "ordershield-sim": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "sim": "tsx --env-file-if-exists=../../.env src/cli.ts",
+    "start": "node dist/cli.js",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ordershield/shared": "workspace:*",
+    "commander": "^15.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

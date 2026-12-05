@@ -1,0 +1,124 @@
+# Local development stack: `docker compose up --build` starts everything.
+# For hot reload, run only infra (`pnpm infra:up`) and the apps with `pnpm dev`.
+
+x-node-app: &node-app
+  build:
+    context: .
+    dockerfile: docker/node.Dockerfile
+  image: ordershield/node:dev
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ordershield}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ordershield}
+      POSTGRES_DB: ${POSTGRES_DB:-ordershield}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    <<: *node-app
+    command: ["node", "apps/api/dist/main.js"]
+    environment:
+      API_PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ordershield}:${POSTGRES_PASSWORD:-ordershield}@postgres:5432/${POSTGRES_DB:-ordershield}
+      REDIS_URL: redis://redis:6379
+      RISK_SERVICE_URL: http://risk:8000
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      retries: 5
+
+  worker:
+    <<: *node-app
+    command: ["node", "apps/worker/dist/main.js"]
+    environment:
+      WORKER_HEALTH_PORT: 4100
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "4100:4100"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4100/health"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      retries: 5
+
+  web:
+    <<: *node-app
+    working_dir: /repo/apps/web
+    command: ["node_modules/.bin/next", "start", "--port", "3000"]
+    environment:
+      API_URL: http://api:4000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      start_period: 15s
+      retries: 5
+
+  risk:
+    build:
+      context: services/risk
+    image: ordershield/risk:dev
+    restart: unless-stopped
+    environment:
+      RISK_PORT: 8000
+    ports:
+      - "8000:8000"
+
+  # One-shot CLI, not a long-running service, so it sits behind a profile:
+  #   docker compose run --rm simulator ping
+  simulator:
+    <<: *node-app
+    restart: "no"
+    profiles: ["tools"]
+    entrypoint: ["node", "apps/simulator/dist/cli.js"]
+    command: ["--help"]
+    environment:
+      API_URL: http://api:4000
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  redis-data:

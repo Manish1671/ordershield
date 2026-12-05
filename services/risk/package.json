@@ -1,0 +1,13 @@
+{
+  "name": "@ordershield/risk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Python FastAPI risk service. This package.json only wires it into pnpm/turbo scripts.",
+  "scripts": {
+    "setup": "node scripts/py.mjs setup",
+    "dev": "node scripts/py.mjs uvicorn ordershield_risk.main:app --reload --port 8000 --app-dir src",
+    "lint": "node scripts/py.mjs ruff check . && node scripts/py.mjs ruff format --check .",
+    "typecheck": "node scripts/py.mjs mypy",
+    "test": "node scripts/py.mjs pytest -q"
+  }
+}
