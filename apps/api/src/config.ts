@@ -40,6 +40,15 @@ const EnvSchema = z
       .string()
       .default(DEV_DATA_ENCRYPTION_KEY)
       .refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64-encoded"),
+    /**
+     * Online payments for the COD -> prepaid offer. "mock" simulates checkout locally (not allowed
+     * in production); "razorpay" needs test- or live-mode keys from the Razorpay dashboard.
+     */
+    PAYMENT_PROVIDER: z.enum(["mock", "razorpay"]).default("mock"),
+    RAZORPAY_KEY_ID: z.string().optional(),
+    RAZORPAY_KEY_SECRET: z.string().optional(),
+    /** Secret set on the Razorpay webhook (Dashboard > Webhooks), for X-Razorpay-Signature. */
+    RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
     /** Send cookies only over HTTPS. Defaults to true in production. */
     COOKIE_SECURE: booleanFromString,
   })
@@ -56,6 +65,22 @@ const EnvSchema = z
         code: "custom",
         path: ["DATA_ENCRYPTION_KEY"],
         message: "DATA_ENCRYPTION_KEY must be set to a real key in production",
+      });
+    }
+  })
+  .superRefine((env, ctx) => {
+    if (env.PAYMENT_PROVIDER === "razorpay" && (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["RAZORPAY_KEY_ID"],
+        message: "PAYMENT_PROVIDER=razorpay needs RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET",
+      });
+    }
+    if (env.PAYMENT_PROVIDER === "mock" && env.NODE_ENV === "production") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PAYMENT_PROVIDER"],
+        message: "The mock payment provider is not allowed in production",
       });
     }
   })

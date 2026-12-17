@@ -262,6 +262,7 @@ model Order {
   events          OrderEvent[]
   outcome         Outcome?
   messages        Message[]
+  payments        Payment[]
 
   @@unique([id, brandId])
   @@unique([storeId, externalId])
@@ -429,6 +430,7 @@ model Verification {
   order    Order        @relation(fields: [orderId, brandId], references: [id, brandId], onDelete: Cascade)
   action   OrderAction? @relation(fields: [actionId], references: [id], onDelete: SetNull)
   messages Message[]
+  payments Payment[]
 
   @@unique([id, brandId])
   @@index([orderId])
@@ -528,4 +530,42 @@ model Outcome {
   @@unique([orderId, brandId])
   @@index([brandId, status, occurredAt])
   @@map("outcomes")
+}
+
+// ─── Payments ────────────────────────────────────────────────────────────────
+
+enum PaymentStatus {
+  CREATED
+  PAID
+  FAILED
+}
+
+/// An online payment offered to a COD customer (the COD -> prepaid nudge). One provider order per
+/// attempt; providerOrderId is globally unique so payment webhooks can find it before the tenant
+/// is known.
+model Payment {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  brandId           String        @db.Uuid
+  orderId           String        @db.Uuid
+  verificationId    String?       @db.Uuid
+  /// "razorpay" or "mock" (local development without keys).
+  provider          String
+  providerOrderId   String        @unique
+  providerPaymentId String?
+  /// Amount charged online, in paise (order total minus the discount).
+  amountPaise       Int
+  /// Discount given for paying online instead of COD, in paise.
+  discountPaise     Int           @default(0)
+  currency          String        @default("INR") @db.Char(3)
+  status            PaymentStatus @default(CREATED)
+  paidAt            DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  order        Order         @relation(fields: [orderId, brandId], references: [id, brandId], onDelete: Cascade)
+  verification Verification? @relation(fields: [verificationId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([brandId, status, paidAt])
+  @@map("payments")
 }

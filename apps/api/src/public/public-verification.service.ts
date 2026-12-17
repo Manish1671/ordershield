@@ -56,6 +56,7 @@ export class PublicVerificationService {
               brand: { select: { name: true } },
               items: { select: { name: true, quantity: true, unitPricePaise: true } },
               shippingAddress: true,
+              payments: { where: { status: "PAID" }, select: { id: true }, take: 1 },
             },
           },
         },
@@ -73,11 +74,14 @@ export class PublicVerificationService {
       const open = OPEN.includes(v.status as OpenStatus) && v.expiresAt > new Date();
       const quality = open && v.requiresAddressFix ? await this.risk.addressQuality(address) : null;
       return {
-        status: open
-          ? "OPEN"
-          : v.status === "PENDING" || v.status === "SENT" || v.status === "FAILED"
-            ? "EXPIRED"
-            : (v.status as PublicVerificationView["status"]),
+        status:
+          v.order.payments.length > 0
+            ? "PAID"
+            : open
+              ? "OPEN"
+              : v.status === "PENDING" || v.status === "SENT" || v.status === "FAILED"
+                ? "EXPIRED"
+                : (v.status as PublicVerificationView["status"]),
         brandName: v.order.brand.name,
         orderNumber: v.order.orderNumber ?? v.order.externalId,
         amountPaise: v.order.amountPaise,
@@ -97,8 +101,8 @@ export class PublicVerificationService {
     });
   }
 
-  /** Runs `fn` on an open verification, or explains why it cannot be answered any more. */
-  private async whileOpen<T>(
+  /** Runs `fn` on an open verification (in its tenant), or explains why it cannot be answered. */
+  async withOpenVerification<T>(
     token: string,
     fn: (loc: Located & { requiresAddressFix: boolean }) => Promise<T>,
   ): Promise<T> {
@@ -118,7 +122,7 @@ export class PublicVerificationService {
   }
 
   async confirm(token: string): Promise<PublicVerificationView> {
-    await this.whileOpen(token, async (loc) => {
+    await this.withOpenVerification(token, async (loc) => {
       if (loc.requiresAddressFix) {
         throw new ConflictException("Please complete your address before confirming");
       }
@@ -128,7 +132,7 @@ export class PublicVerificationService {
   }
 
   async cancel(token: string, reason?: string): Promise<PublicVerificationView> {
-    await this.whileOpen(token, (loc) =>
+    await this.withOpenVerification(token, (loc) =>
       this.close(loc, "CANCELLED", "CANCELLED", "verification.cancelled", {
         reason: reason ?? null,
       }),
@@ -136,13 +140,22 @@ export class PublicVerificationService {
     return this.view(token);
   }
 
-  /** Saves a corrected address (a new Address row; the old one stays in history) and confirms. */
+  /**
+   * Saves a corrected address (a new Address row; the old one stays in history). Normally that
+   * also confirms the order; when a pay-online offer is open the link stays open so the customer
+   * can still choose between cash on delivery and paying online.
+   */
   async updateAddress(token: string, input: AddressInput): Promise<PublicVerificationView> {
-    await this.whileOpen(token, async (loc) => {
+    await this.withOpenVerification(token, async (loc) => {
       const order = await this.db.order.findUniqueOrThrow({
         where: { id: loc.orderId },
-        select: { customerId: true, shippingAddressId: true },
+        select: { customerId: true, shippingAddressId: true, paymentMethod: true },
       });
+      const { prepaidDiscountPaise } = await this.db.verification.findUniqueOrThrow({
+        where: { id: loc.id },
+        select: { prepaidDiscountPaise: true },
+      });
+      const keepOpen = prepaidDiscountPaise !== null && order.paymentMethod === "COD";
       await this.db.$transaction(async (tx) => {
         const address = await tx.address.create({
           data: {
@@ -171,8 +184,20 @@ export class PublicVerificationService {
             payload: { previousAddressId: order.shippingAddressId, addressId: address.id },
           },
         });
+        if (keepOpen) {
+          await tx.verification.update({
+            where: { id: loc.id },
+            data: { requiresAddressFix: false },
+          });
+          await tx.orderAction.updateMany({
+            where: { orderId: loc.orderId, status: "IN_PROGRESS", type: "REQUEST_ADDRESS_FIX" },
+            data: { status: "COMPLETED", executedAt: new Date() },
+          });
+        }
       });
-      await this.close(loc, "ADDRESS_UPDATED", "CONFIRMED", "verification.address_updated", {});
+      if (!keepOpen) {
+        await this.close(loc, "ADDRESS_UPDATED", "CONFIRMED", "verification.address_updated", {});
+      }
       await this.ingestion.enqueueScoring(loc.orderId, "address.updated");
     });
     return this.view(token);

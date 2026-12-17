@@ -21,7 +21,9 @@ describe("public verification link", () => {
   });
 
   /** An order awaiting the customer, with a verification whose link token we know. */
-  async function awaiting(opts: { requiresAddressFix?: boolean; expired?: boolean } = {}) {
+  async function awaiting(
+    opts: { requiresAddressFix?: boolean; noPrepaidOffer?: boolean; expired?: boolean } = {},
+  ) {
     const b = await webhookBrand(app, "public");
     const { body } = await postOrder(app, b, orderPayload()).expect(201);
     await prisma.order.update({
@@ -54,7 +56,7 @@ describe("public verification link", () => {
         status: "SENT",
         tokenHash: createHash("sha256").update(token).digest("hex"),
         requiresAddressFix: opts.requiresAddressFix ?? false,
-        prepaidDiscountPaise: 6_500,
+        prepaidDiscountPaise: opts.noPrepaidOffer ? null : 6_500,
         expiresAt: new Date(Date.now() + (opts.expired ? -1 : 1) * 3_600_000),
       },
     });
@@ -117,7 +119,10 @@ describe("public verification link", () => {
   });
 
   it("address fix required: confirm is refused until the address is updated; old address kept", async () => {
-    const { token, orderId, http } = await awaiting({ requiresAddressFix: true });
+    const { token, orderId, http } = await awaiting({
+      requiresAddressFix: true,
+      noPrepaidOffer: true,
+    });
     const before = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
     await http().post(`/public/verifications/${token}/confirm`).expect(409);
     await http()

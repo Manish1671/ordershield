@@ -4,6 +4,7 @@ import type { AddressInput, PublicVerificationView } from "@ordershield/shared";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../../../lib/api";
 import { dateTime, rupees } from "../../../lib/format";
+import { PayOnline } from "./pay-online";
 
 type Issue = { code: string; message: string; suggestion: string };
 type Mode = "view" | "edit" | "cancel";
@@ -22,6 +23,7 @@ export function VerifyOrder({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("view");
   const [busy, setBusy] = useState(false);
+  const [addressSaved, setAddressSaved] = useState(false);
 
   const handle = useCallback(async (res: Response) => {
     if (res.ok) {
@@ -104,10 +106,19 @@ export function VerifyOrder({ token }: { token: string }) {
 
       {open && mode === "view" && (
         <section className="flex flex-col gap-3">
-          {view.prepaidDiscountPaise ? (
-            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-              Pay online instead and save {rupees(view.prepaidDiscountPaise)}.
+          {addressSaved && (
+            <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+              Address saved. Choose how you would like to pay.
             </p>
+          )}
+          {view.prepaidDiscountPaise ? (
+            <PayOnline
+              base={base}
+              orderAmountPaise={view.amountPaise}
+              discountPaise={view.prepaidDiscountPaise}
+              onDone={handle}
+              onError={setError}
+            />
           ) : null}
           <button
             type="button"
@@ -146,8 +157,9 @@ export function VerifyOrder({ token }: { token: string }) {
           issues={view.addressIssues}
           required={view.requiresAddressFix}
           busy={busy}
+          paymentChoiceNext={view.paymentMethod === "COD" && view.prepaidDiscountPaise !== null}
           onCancel={view.requiresAddressFix ? undefined : () => setMode("view")}
-          onSubmit={(address) => void post("address", address)}
+          onSubmit={(address) => void post("address", address).then(() => setAddressSaved(true))}
         />
       )}
 
@@ -218,6 +230,8 @@ function AddressForm(props: {
   issues: Issue[];
   required: boolean;
   busy: boolean;
+  /** A pay-online offer is open, so saving does not confirm the order yet. */
+  paymentChoiceNext: boolean;
   onCancel?: () => void;
   onSubmit: (address: AddressInput) => void;
 }) {
@@ -280,7 +294,7 @@ function AddressForm(props: {
         disabled={props.busy}
         className="mt-2 rounded-lg bg-emerald-700 px-4 py-3 font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
       >
-        Save address and confirm order
+        {props.paymentChoiceNext ? "Save address" : "Save address and confirm order"}
       </button>
       {props.onCancel && (
         <button type="button" onClick={props.onCancel} className="text-sm text-slate-500 underline">

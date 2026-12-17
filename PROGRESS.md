@@ -2,6 +2,28 @@
 
 ## Done
 
+### Phase 6: COD → prepaid online payment (2026-12-17)
+
+- **Payment model:** `payments` table (provider order id unique, amount and discount in paise,
+  CREATED → PAID | FAILED), CHECK constraints (amount > 0, discount ≥ 0, PAID has `paidAt`).
+- **Provider abstraction:** `PaymentProvider` with `RazorpayProvider` (Orders API, checkout
+  signature `HMAC(key_secret, order_id|payment_id)`, webhook `X-Razorpay-Signature`) and a
+  `MockPaymentProvider` used by default in dev/tests (moves no money; refused in production).
+- **Customer flow:** the verification page shows "Pay ₹X online and save ₹Y" when a rule made a
+  prepaid offer. `POST /public/verifications/:token/pay` creates (or reuses) the provider order
+  for amount − discount; `/pay/confirm` verifies the checkout signature; `/pay/mock` drives the
+  test checkout. Razorpay Checkout.js is loaded only when the provider is Razorpay.
+- **Webhook:** `POST /webhooks/razorpay` (raw body HMAC) handles `payment.captured`, `order.paid`
+  and `payment.failed`. Marking paid is idempotent, so checkout and webhook can race safely.
+- **On success:** order becomes PREPAID + CONFIRMED, verification CONFIRMED, the OFFER_PREPAID
+  action COMPLETED, `payment.captured` event. A failed payment leaves the order awaiting the
+  customer, who can retry or keep cash on delivery.
+- If the order also needed an address fix, saving the address now keeps the link open so the
+  customer can still choose between paying online and cash on delivery.
+- Verified: api tests (76) incl. mock flow, forged signature, idempotent capture, cross-token
+  refusal, unsigned webhook; browser run on synthetic order SIM21-1077 (address fix → mock pay →
+  "Paid online").
+
 ### Phases 2–5: Ingestion, risk scoring, rules engine, customer verification (2026-12-17)
 
 Built and committed together because they share one schema change set and one worker pipeline.
@@ -121,9 +143,8 @@ showed the startup `ping` job being processed. `pnpm lint`, `pnpm typecheck`, `p
 
 ## Next
 
-**Phase 6: COD → prepaid (Razorpay test mode)**: Payment table, Razorpay order creation and
-checkout on the verification page, signature verification, payment webhook, mock provider for
-dev/tests.
+**Phase 7: Merchant dashboard + analytics**: sign in/sign up, overview KPIs, orders list and
+detail timeline, rules editor, stores/API keys, settings, message outbox, pincode heatmap.
 
 ## Known issues
 
@@ -145,6 +166,9 @@ dev/tests.
 - Real WhatsApp sending needs Twilio (or Meta) credentials and, outside the sandbox, approved
   templates; dev uses the `log` provider (dashboard outbox).
 - The default rule thresholds and risk weights are starting assumptions, not fitted to data.
+- Razorpay has only been exercised through unit tests (signature maths) and the mock provider;
+  a run against Razorpay test mode needs test keys (`PAYMENT_PROVIDER=razorpay`, `RAZORPAY_*`).
+- A payment that fails at the provider after the link expired is recorded but cannot be retried.
 - No sweeper yet for orders left in RECEIVED if Redis was down at ingestion (planned Phase 9).
 
 ## Decisions log
@@ -180,5 +204,8 @@ dev/tests.
 | 2026-12-17 | Verification token = HMAC(secret, verificationId); DB stores SHA-256          | Reminders can rebuild the link; a DB leak alone does not yield working links.                                            |
 | 2026-12-17 | Rules run once (first scoring); rescoring only refreshes risk                 | Avoids verification loops after an address fix.                                                                          |
 | 2026-12-17 | Address update by the customer counts as confirmation                         | One step for the customer; the old Address row stays for history.                                                        |
+| 2026-12-17 | ...unless a pay-online offer is open                                          | Otherwise fixing the address would silently throw away the prepaid offer.                                                |
+| 2026-12-17 | Payments behind a provider interface, mock by default outside production      | Whole flow is demoable and testable without keys; production refuses the mock.                                           |
+| 2026-12-17 | Paid state set idempotently from checkout and webhook                         | Razorpay may deliver the webhook before, after or instead of the browser callback.                                       |
 | 2026-12-17 | Current risk copied onto `orders` (riskScore/riskBand)                        | Lists and analytics filter by risk without a lateral join on assessments.                                                |
 | 2026-12-17 | Messages logged in a table; dev provider sends nothing                        | Audit trail for merchants; the demo works with no provider credentials.                                                  |

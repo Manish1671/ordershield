@@ -145,3 +145,28 @@ export interface PublicVerificationView {
 export const CancelVerificationSchema = z.object({
   reason: z.string().trim().max(300).optional(),
 });
+
+/** Returned when the customer chooses to pay online: what the checkout needs. */
+export interface PaymentIntentView {
+  provider: "razorpay" | "mock";
+  /** Razorpay key id for Checkout (public by design); null for the mock provider. */
+  keyId: string | null;
+  providerOrderId: string;
+  amountPaise: number;
+  discountPaise: number;
+  currency: "INR";
+  brandName: string;
+  orderNumber: string;
+}
+
+export const ConfirmPaymentSchema = z.object({
+  providerOrderId: z.string().min(1).max(100),
+  providerPaymentId: z.string().min(1).max(100),
+  signature: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type ConfirmPayment = z.infer<typeof ConfirmPaymentSchema>;
+
+export const MockPaymentSchema = z.object({
+  providerOrderId: z.string().min(1).max(100),
+  outcome: z.enum(["success", "failure"]),
+});

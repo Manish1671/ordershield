@@ -56,6 +56,11 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-ordershield}:${POSTGRES_PASSWORD:-ordershield}@postgres:5432/${POSTGRES_DB:-ordershield}
       REDIS_URL: redis://redis:6379
       RISK_SERVICE_URL: http://risk:8000
+      # "mock" simulates checkout locally; set razorpay + RAZORPAY_* (test-mode keys) to use Razorpay.
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
     ports:
       - "4000:4000"
     depends_on:

@@ -27,6 +27,9 @@ describe("loadConfig", () => {
       NODE_ENV: "production",
       JWT_ACCESS_SECRET: "x".repeat(40),
       DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+      PAYMENT_PROVIDER: "razorpay",
+      RAZORPAY_KEY_ID: "rzp_test_x",
+      RAZORPAY_KEY_SECRET: "secret",
     });
     expect(config.COOKIE_SECURE).toBe(true);
   });
@@ -40,5 +43,19 @@ describe("DATA_ENCRYPTION_KEY", () => {
     expect(() => loadConfig({ NODE_ENV: "production", JWT_ACCESS_SECRET: "x".repeat(40) })).toThrow(
       /DATA_ENCRYPTION_KEY/,
     );
+  });
+});
+
+describe("PAYMENT_PROVIDER", () => {
+  it("razorpay needs keys; mock is refused in production", () => {
+    expect(() => loadConfig({ PAYMENT_PROVIDER: "razorpay" })).toThrow(/RAZORPAY_KEY_ID/);
+    expect(loadConfig({}).PAYMENT_PROVIDER).toBe("mock");
+    expect(() =>
+      loadConfig({
+        NODE_ENV: "production",
+        JWT_ACCESS_SECRET: "x".repeat(40),
+        DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+      }),
+    ).toThrow(/mock payment provider/);
   });
 });
