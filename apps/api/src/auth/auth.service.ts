@@ -8,7 +8,9 @@ import type {
 import { randomUUID } from "node:crypto";
 import { randomToken, sha256 } from "../common/crypto";
 import { APP_CONFIG, type AppConfig } from "../config";
-import { Prisma, type PrismaClient } from "../generated/prisma/client";
+import type { PrismaClient } from "@ordershield/db";
+import { uniqueViolationTarget } from "../common/prisma-errors";
+import { defaultRuleRows } from "../rules/default-rules";
 import { SYSTEM_PRISMA } from "../prisma/prisma";
 import type { IssuedTokens } from "./cookies";
 import { dummyPasswordHash, hashPassword, verifyPassword } from "./password";
@@ -56,6 +58,7 @@ export class AuthService {
       try {
         const user = await this.prisma.$transaction(async (tx) => {
           const brand = await tx.brand.create({ data: { name: input.brandName, slug } });
+          await tx.rule.createMany({ data: defaultRuleRows(brand.id) });
           return tx.user.create({
             data: {
               brandId: brand.id,
@@ -200,9 +203,3 @@ function toSessionResponse(user: {
 }
 
 /** For a unique-constraint violation, the violated fields (as a string to search); else undefined. */
-function uniqueViolationTarget(error: unknown): string | undefined {
-  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-    return JSON.stringify(error.meta ?? {});
-  }
-  return undefined;
-}

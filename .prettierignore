@@ -6,4 +6,4 @@ coverage
 pnpm-lock.yaml
 services/risk
 apps/web/next-env.d.ts
-apps/api/src/generated
+packages/db/src/generated

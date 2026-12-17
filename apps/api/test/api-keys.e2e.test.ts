@@ -2,7 +2,7 @@ import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { hashPassword } from "../src/auth/password";
-import type { PrismaClient } from "../src/generated/prisma/client";
+import type { PrismaClient } from "@ordershield/db";
 import { createTestApp, PASSWORD, signupAgent } from "./support/app";
 import { systemClient, uniq } from "./support/factories";
 

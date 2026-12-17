@@ -1,7 +1,7 @@
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { PrismaClient } from "../src/generated/prisma/client";
+import type { PrismaClient } from "@ordershield/db";
 import { cookiePair, createTestApp, PASSWORD, setCookies, signupAgent } from "./support/app";
 import { systemClient } from "./support/factories";
 

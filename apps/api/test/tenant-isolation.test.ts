@@ -1,9 +1,12 @@
 import "reflect-metadata";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { PrismaClient } from "../src/generated/prisma/client";
-import { TenantScopeViolationError } from "../src/tenancy/scope-args";
-import { runInTenant, TenantContextMissingError } from "../src/tenancy/tenant-context";
-import { withTenantScope } from "../src/tenancy/tenant-scope.extension";
+import {
+  type PrismaClient,
+  runInTenant,
+  TenantContextMissingError,
+  TenantScopeViolationError,
+  withTenantScope,
+} from "@ordershield/db";
 import { seedBrand, systemClient } from "./support/factories";
 
 /**

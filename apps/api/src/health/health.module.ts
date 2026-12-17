@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import { APP_CONFIG, type AppConfig } from "../config";
-import type { PrismaClient } from "../generated/prisma/client";
+import type { PrismaClient } from "@ordershield/db";
 import { SYSTEM_PRISMA } from "../prisma/prisma";
 import { DEPENDENCY_CHECKS, postgresCheck, redisCheck } from "./dependency-checks";
 import { HealthController } from "./health.controller";

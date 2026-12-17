@@ -6,7 +6,7 @@ import {
 } from "@nestjs/common";
 import { Observable } from "rxjs";
 import type { AuthenticatedRequest } from "../auth/principal";
-import { runInTenant } from "./tenant-context";
+import { runInTenant } from "@ordershield/db";
 
 /**
  * Runs each authenticated request's handler inside the tenant context of its principal

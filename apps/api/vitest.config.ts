@@ -17,6 +17,7 @@ export default defineConfig({
       NODE_ENV: "test",
       DATABASE_URL: testDatabaseUrl(),
       JWT_ACCESS_SECRET: "test-only-jwt-secret-0123456789abcdef",
+      QUEUE_PREFIX: "ordershield-test",
     },
     testTimeout: 20_000,
     hookTimeout: 60_000,

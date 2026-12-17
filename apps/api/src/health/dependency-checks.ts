@@ -1,5 +1,5 @@
 import { Redis } from "ioredis";
-import type { PrismaClient } from "../generated/prisma/client";
+import type { PrismaClient } from "@ordershield/db";
 
 /** A named probe for an external dependency. Resolves true when reachable. */
 export interface DependencyCheck {

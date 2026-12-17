@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { createPrismaClient } from "../../src/prisma/prisma";
-import type { PrismaClient } from "../../src/generated/prisma/client";
+import { createPrismaClient, type PrismaClient } from "@ordershield/db";
 
 /** Unscoped client for arranging test data across brands. */
 export function systemClient(): PrismaClient {

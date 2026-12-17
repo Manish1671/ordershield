@@ -44,7 +44,7 @@ services:
       [
         "sh",
         "-c",
-        "cd apps/api && pnpm exec prisma migrate deploy && cd /repo && node apps/api/dist/main.js",
+        "cd packages/db && pnpm exec prisma migrate deploy && cd /repo && node apps/api/dist/main.js",
       ]
     environment:
       API_PORT: 4000
@@ -52,6 +52,7 @@ services:
       NODE_ENV: development
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-only-insecure-jwt-secret-change-me-0000}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-ZGV2LW9ubHktaW5zZWN1cmUtZGF0YS1rZXktMDAwMDA=}
       DATABASE_URL: postgresql://${POSTGRES_USER:-ordershield}:${POSTGRES_PASSWORD:-ordershield}@postgres:5432/${POSTGRES_DB:-ordershield}
       REDIS_URL: redis://redis:6379
       RISK_SERVICE_URL: http://risk:8000
@@ -73,12 +74,26 @@ services:
     <<: *node-app
     command: ["node", "apps/worker/dist/main.js"]
     environment:
+      NODE_ENV: development
       WORKER_HEALTH_PORT: 4100
       REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ordershield}:${POSTGRES_PASSWORD:-ordershield}@postgres:5432/${POSTGRES_DB:-ordershield}
+      RISK_SERVICE_URL: http://risk:8000
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
+      LINK_SIGNING_SECRET: ${LINK_SIGNING_SECRET:-dev-only-insecure-link-signing-secret-0000}
+      # Email goes to Mailpit (http://localhost:8025); SMS/WhatsApp are recorded in the outbox only.
+      MESSAGE_PROVIDER_EMAIL: ${MESSAGE_PROVIDER_EMAIL:-smtp}
+      SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}
+      MESSAGE_PROVIDER_SMS: ${MESSAGE_PROVIDER_SMS:-log}
+      MESSAGE_PROVIDER_WHATSAPP: ${MESSAGE_PROVIDER_WHATSAPP:-log}
     ports:
       - "4100:4100"
     depends_on:
       redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+      risk:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4100/health"]
@@ -93,6 +108,7 @@ services:
     command: ["node_modules/.bin/next", "start", "--port", "3000"]
     environment:
       API_URL: http://api:4000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
     ports:
       - "3000:3000"
     depends_on:
@@ -115,6 +131,14 @@ services:
     ports:
       - "8000:8000"
 
+  # Catches every email the stack sends; web UI at http://localhost:8025. Nothing leaves the machine.
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
   # One-shot CLI, not a long-running service, so it sits behind a profile:
   #   docker compose run --rm simulator ping
   simulator:
@@ -125,6 +149,11 @@ services:
     command: ["--help"]
     environment:
       API_URL: http://api:4000
+      SIM_CONFIG: /repo/.sim/config.json
+      SEED_OWNER_EMAIL: ${SEED_OWNER_EMAIL:-owner@demo.ordershield.test}
+      SEED_OWNER_PASSWORD: ${SEED_OWNER_PASSWORD:-demo-password-change-me}
+    volumes:
+      - ./.sim:/repo/.sim
     depends_on:
       api:
         condition: service_healthy

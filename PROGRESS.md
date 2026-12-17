@@ -2,6 +2,53 @@
 
 ## Done
 
+### Phases 2–5: Ingestion, risk scoring, rules engine, customer verification (2026-12-17)
+
+Built and committed together because they share one schema change set and one worker pipeline.
+
+- **Shared db package:** Prisma schema, migrations, generated client and the tenant-scoping
+  extension moved from `apps/api` to `packages/db` (`@ordershield/db`), so the worker uses
+  the same client and the same central tenant isolation. `@ordershield/db/testing` creates and
+  migrates the test database for any package.
+- **Phase 2, ingestion:** store CRUD (`/stores`), webhook secret `whsec_…` shown once and
+  encrypted at rest (AES-256-GCM, `DATA_ENCRYPTION_KEY`), rotation. `POST /webhooks/orders`
+  needs an API key **and** an HMAC signature (`X-OrderShield-Signature: t=…,v1=…` over
+  `<t>.<raw body>`, 5-minute window) from the named store (`X-OrderShield-Store`), looked up
+  within the key's brand. Payload validated by a zod schema; Indian mobiles normalized to E.164;
+  idempotent on `(storeId, externalId)` including concurrent redelivery (201 new / 200
+  duplicate). `GET /orders` (filters, search, keyset pagination) and `GET /orders/:id`.
+- **Phase 2, simulator:** `setup` (signs in, creates a SIMULATOR store + API key, saves
+  `.sim/config.json`) and `send` (seeded, reproducible synthetic orders: 24 cities with real PIN
+  ranges, Hinglish/vague/placeholder addresses, phone formats, repeat buyers, hidden personas
+  for later synthetic outcomes; paced, concurrent, signed). All products/brands labelled synthetic.
+- **Phase 3, risk service:** `POST /v1/score` (additive, explainable score 0–100 with reasons:
+  COD, order value, address quality, customer history, pincode RTO history smoothed toward the
+  brand's own rate, fake phone/name, odd hour) and `POST /v1/address-quality` (house number,
+  landmark-only, Hinglish directions, placeholders, missing locality, PIN-vs-state mismatch via
+  India Post prefixes, with customer-facing suggestions). Features stored per assessment as ML
+  training data. Weights are labelled starting assumptions.
+- **Phase 4, rules engine:** rule conditions (all/any/not + typed comparisons over 13 order facts)
+  and actions (verify, prepaid offer, address fix, hold, auto-cancel, flag) as zod schemas in
+  `packages/shared`; a pure evaluator decides AUTO_CANCEL > HOLD > customer actions > approve and
+  keeps overridden actions as SKIPPED. Every brand starts with four editable default rules.
+  `/rules` CRUD + `POST /rules/test` dry run; `/settings` for brand settings.
+- **Phase 4, worker:** `orders` queue: build features from the brand's own history → risk
+  service → RiskAssessment + current risk on the order → rules (first scoring only) → actions,
+  status, events → verification. `messages` queue: first message, reminders, expiry
+  (brand `onExpiry`: hold/cancel/approve).
+- **Phase 5, verification:** link token = HMAC(LINK_SIGNING_SECRET, verificationId), only its
+  SHA-256 stored. Messages recorded in a `messages` table; providers: `log` (dev outbox), SMTP
+  (Mailpit in compose), Twilio SMS/WhatsApp (needs credentials). Public API
+  `/public/verifications/:token` (view, confirm, cancel with reason, update address → new
+  Address row + rescoring, live address-quality hints). Customer page `/v/[token]` in the web app
+  (mobile-first).
+
+**Verified on 2026-12-17:** `docker compose up --build` (now with Mailpit) all healthy; seeded,
+`sim setup`, `sim send -n 40`: 40 created, every order scored and run through the default rules
+(19 approved, 19 awaiting the customer, 2 held), 19 WhatsApp messages in the outbox. Opened a
+verification link at mobile size, fixed the address with live hints and confirmed it.
+`pnpm lint`, `pnpm typecheck`, `pnpm test` (140 TS tests + 22 pytest) pass.
+
 ### Phase 1: Data model, auth and tenancy (2026-12-05)
 
 - **Prisma 7.10.1** in `apps/api` (`prisma.config.ts`, `@prisma/adapter-pg`, client generated to
@@ -74,12 +121,9 @@ showed the startup `ping` job being processed. `pnpm lint`, `pnpm typecheck`, `p
 
 ## Next
 
-**Phase 2: Order ingestion + simulator**
-
-- Store CRUD (webhook secret generated, encrypted at rest with AES-256-GCM).
-- Webhook endpoint authenticated by API key + HMAC signature; idempotent upsert on
-  `(storeId, externalId)`; normalize phone to E.164; write `order.received` OrderEvent.
-- Simulator generates realistic synthetic Indian orders (labelled synthetic) and posts them.
+**Phase 6: COD → prepaid (Razorpay test mode)**: Payment table, Razorpay order creation and
+checkout on the verification page, signature verification, payment webhook, mock provider for
+dev/tests.
 
 ## Known issues
 
@@ -98,6 +142,10 @@ showed the startup `ping` job being processed. `pnpm lint`, `pnpm typecheck`, `p
 - `ApiKey.createdById`, `OrderAction.ruleId` and `Verification.actionId` are plain (non-composite)
   FKs because they are nullable with `SET NULL`; only server code sets them, from the current tenant.
 - Postgres row-level security is not enabled yet (see decisions log).
+- Real WhatsApp sending needs Twilio (or Meta) credentials and, outside the sandbox, approved
+  templates; dev uses the `log` provider (dashboard outbox).
+- The default rule thresholds and risk weights are starting assumptions, not fitted to data.
+- No sweeper yet for orders left in RECEIVED if Redis was down at ingestion (planned Phase 9).
 
 ## Decisions log
 
@@ -127,3 +175,10 @@ showed the startup `ping` job being processed. `pnpm lint`, `pnpm typecheck`, `p
 | 2026-12-05 | Routes require a user session unless decorated                                | A forgotten decorator fails closed.                                                                                      |
 | 2026-12-05 | `jose` for JWTs instead of `@nestjs/jwt`                                      | Small, standards-focused, no Nest-version peer coupling.                                                                 |
 | 2026-12-05 | api integration tests use a real Postgres (`ordershield_test`)                | Tenant-isolation guarantees are only meaningful when proven against the database.                                        |
+| 2026-12-17 | Prisma schema/client/tenancy moved to `packages/db`                           | The worker needs the same client and the same central tenant scoping; one source of truth.                               |
+| 2026-12-17 | Webhooks need API key + per-store HMAC signature with timestamp               | Key says which brand; signature proves which store, body integrity and freshness (replay window 5 min).                  |
+| 2026-12-17 | Verification token = HMAC(secret, verificationId); DB stores SHA-256          | Reminders can rebuild the link; a DB leak alone does not yield working links.                                            |
+| 2026-12-17 | Rules run once (first scoring); rescoring only refreshes risk                 | Avoids verification loops after an address fix.                                                                          |
+| 2026-12-17 | Address update by the customer counts as confirmation                         | One step for the customer; the old Address row stays for history.                                                        |
+| 2026-12-17 | Current risk copied onto `orders` (riskScore/riskBand)                        | Lists and analytics filter by risk without a lateral join on assessments.                                                |
+| 2026-12-17 | Messages logged in a table; dev provider sends nothing                        | Audit trail for merchants; the demo works with no provider credentials.                                                  |

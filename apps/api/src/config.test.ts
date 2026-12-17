@@ -23,7 +23,22 @@ describe("loadConfig", () => {
   });
 
   it("defaults secure cookies on in production", () => {
-    const config = loadConfig({ NODE_ENV: "production", JWT_ACCESS_SECRET: "x".repeat(40) });
+    const config = loadConfig({
+      NODE_ENV: "production",
+      JWT_ACCESS_SECRET: "x".repeat(40),
+      DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+    });
     expect(config.COOKIE_SECURE).toBe(true);
+  });
+});
+
+describe("DATA_ENCRYPTION_KEY", () => {
+  it("must be 32 bytes and not the dev key in production", () => {
+    expect(() =>
+      loadConfig({ DATA_ENCRYPTION_KEY: Buffer.alloc(16).toString("base64") }),
+    ).toThrow();
+    expect(() => loadConfig({ NODE_ENV: "production", JWT_ACCESS_SECRET: "x".repeat(40) })).toThrow(
+      /DATA_ENCRYPTION_KEY/,
+    );
   });
 });

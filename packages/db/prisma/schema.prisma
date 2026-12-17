@@ -26,6 +26,9 @@ model Brand {
   id        String   @id @default(uuid(7)) @db.Uuid
   name      String
   slug      String   @unique
+  /// Brand-level settings (verification channel, reminders, expiry, RTO cost); validated and
+  /// defaulted by BrandSettingsSchema in packages/shared.
+  settings  Json     @default("{}")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -37,6 +40,7 @@ model Brand {
   addresses Address[]
   orders    Order[]
   rules     Rule[]
+  messages  Message[]
 
   @@map("brands")
 }
@@ -239,6 +243,9 @@ model Order {
   currency          String        @default("INR") @db.Char(3)
   paymentMethod     PaymentMethod
   status            OrderStatus   @default(RECEIVED)
+  /// Current risk (copied from the latest RiskAssessment) so lists and analytics can filter on it.
+  riskScore         Int?
+  riskBand          RiskBand?
   /// When the customer placed it on the store (may precede ingestion).
   placedAt          DateTime
   createdAt         DateTime      @default(now())
@@ -254,11 +261,13 @@ model Order {
   verifications   Verification[]
   events          OrderEvent[]
   outcome         Outcome?
+  messages        Message[]
 
   @@unique([id, brandId])
   @@unique([storeId, externalId])
   @@index([brandId, createdAt(sort: Desc)])
   @@index([brandId, status])
+  @@index([brandId, riskBand])
   @@index([customerId])
   @@map("orders")
 }
@@ -398,26 +407,70 @@ enum VerificationStatus {
 /// A customer-facing verification request: the message with Confirm / Cancel / Edit address and
 /// its public link. Reminders are counted here; each send is also an OrderEvent.
 model Verification {
-  id            String              @id @default(uuid(7)) @db.Uuid
-  brandId       String              @db.Uuid
-  orderId       String              @db.Uuid
-  actionId      String?             @db.Uuid
-  channel       VerificationChannel
-  status        VerificationStatus  @default(PENDING)
+  id                   String              @id @default(uuid(7)) @db.Uuid
+  brandId              String              @db.Uuid
+  orderId              String              @db.Uuid
+  actionId             String?             @db.Uuid
+  channel              VerificationChannel
+  status               VerificationStatus  @default(PENDING)
   /// SHA-256 of the token in the public link. Lookup by hash; the raw token is only in the message.
-  tokenHash     String              @unique
-  expiresAt     DateTime
-  remindersSent Int                 @default(0)
-  respondedAt   DateTime?
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
+  tokenHash            String              @unique
+  /// What the customer is asked to do besides confirming.
+  requiresAddressFix   Boolean             @default(false)
+  /// Discount offered for paying online instead of COD, in paise (null = no offer).
+  prepaidDiscountPaise Int?
+  expiresAt            DateTime
+  remindersSent        Int                 @default(0)
+  lastSentAt           DateTime?
+  respondedAt          DateTime?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
 
-  order  Order        @relation(fields: [orderId, brandId], references: [id, brandId], onDelete: Cascade)
-  action OrderAction? @relation(fields: [actionId], references: [id], onDelete: SetNull)
+  order    Order        @relation(fields: [orderId, brandId], references: [id, brandId], onDelete: Cascade)
+  action   OrderAction? @relation(fields: [actionId], references: [id], onDelete: SetNull)
+  messages Message[]
 
+  @@unique([id, brandId])
   @@index([orderId])
   @@index([status, expiresAt])
   @@map("verifications")
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+/// Every customer message OrderShield sends (or, with the dev "log" provider, would send).
+/// An audit trail for merchants and, in development, an outbox to read verification links from.
+model Message {
+  id                String              @id @default(uuid(7)) @db.Uuid
+  brandId           String              @db.Uuid
+  orderId           String              @db.Uuid
+  verificationId    String?             @db.Uuid
+  channel           VerificationChannel
+  /// Phone (E.164) or email address.
+  recipient         String
+  /// "verification", "reminder", ...
+  purpose           String
+  subject           String?
+  body              String
+  /// Provider that handled it: "log" (dev, nothing leaves the machine), "smtp", "twilio".
+  provider          String
+  providerMessageId String?
+  status            MessageStatus       @default(QUEUED)
+  error             String?
+  createdAt         DateTime            @default(now())
+  sentAt            DateTime?
+
+  brand        Brand         @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  order        Order         @relation(fields: [orderId, brandId], references: [id, brandId], onDelete: Cascade)
+  verification Verification? @relation(fields: [verificationId], references: [id], onDelete: SetNull)
+
+  @@index([brandId, createdAt(sort: Desc)])
+  @@index([orderId])
+  @@map("messages")
 }
 
 // ─── Timeline and outcomes ───────────────────────────────────────────────────

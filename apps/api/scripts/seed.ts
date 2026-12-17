@@ -6,7 +6,8 @@
  * Run: pnpm db:seed
  */
 import { hashPassword } from "../src/auth/password";
-import { createPrismaClient } from "../src/prisma/prisma";
+import { createPrismaClient } from "@ordershield/db";
+import { defaultRuleRows } from "../src/rules/default-rules";
 
 const DEMO_SLUG = "demo-brand";
 
@@ -31,6 +32,15 @@ async function main(): Promise<void> {
       where: { slug: DEMO_SLUG },
       create: { name: "Demo Brand (synthetic)", slug: DEMO_SLUG },
       update: {},
+    });
+    if ((await prisma.rule.count({ where: { brandId: brand.id } })) === 0) {
+      await prisma.rule.createMany({ data: defaultRuleRows(brand.id) });
+    }
+    // Assumed RTO cost for the synthetic demo brand only, so the savings estimate has a value.
+    // Real brands set their own in Settings; there is no default.
+    await prisma.brand.update({
+      where: { id: brand.id },
+      data: { settings: { rtoCostRupees: 150 } },
     });
     const passwordHash = await hashPassword(password);
     const user = await prisma.user.upsert({

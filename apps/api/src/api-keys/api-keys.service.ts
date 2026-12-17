@@ -1,9 +1,9 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { ApiKeySummary, CreatedApiKey } from "@ordershield/shared";
-import type { PrismaClient } from "../generated/prisma/client";
+import type { PrismaClient } from "@ordershield/db";
 import type { ApiKeyPrincipal } from "../auth/principal";
 import { SYSTEM_PRISMA, TENANT_PRISMA, type TenantPrisma } from "../prisma/prisma";
-import { requireTenantId } from "../tenancy/tenant-context";
+import { requireTenantId } from "@ordershield/db";
 import { generateApiKey, hashApiKey, isWellFormedApiKey } from "./api-key-format";
 
 /** Only write lastUsedAt when it is older than this, so busy keys do not write on every request. */

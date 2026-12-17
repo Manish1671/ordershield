@@ -1,0 +1,388 @@
+/**
+ * Reference data for SYNTHETIC orders. Names, places and products are generic; PIN codes are
+ * drawn from each city's real range but individual codes are random and may not exist.
+ * `rtoFactor` is the simulator's own hidden assumption used to generate synthetic outcomes; it is
+ * not a measured statistic and never shown as one.
+ */
+export interface City {
+  city: string;
+  state: string;
+  pinFrom: number;
+  pinTo: number;
+  tier: 1 | 2 | 3;
+  /** Hidden multiplier on synthetic RTO probability (simulator assumption only). */
+  rtoFactor: number;
+  /** Relative share of orders. */
+  weight: number;
+}
+
+export const CITIES: readonly City[] = [
+  {
+    city: "Mumbai",
+    state: "Maharashtra",
+    pinFrom: 400001,
+    pinTo: 400104,
+    tier: 1,
+    rtoFactor: 0.8,
+    weight: 12,
+  },
+  {
+    city: "New Delhi",
+    state: "Delhi",
+    pinFrom: 110001,
+    pinTo: 110096,
+    tier: 1,
+    rtoFactor: 0.9,
+    weight: 12,
+  },
+  {
+    city: "Bengaluru",
+    state: "Karnataka",
+    pinFrom: 560001,
+    pinTo: 560100,
+    tier: 1,
+    rtoFactor: 0.7,
+    weight: 11,
+  },
+  {
+    city: "Hyderabad",
+    state: "Telangana",
+    pinFrom: 500001,
+    pinTo: 500096,
+    tier: 1,
+    rtoFactor: 0.8,
+    weight: 8,
+  },
+  {
+    city: "Chennai",
+    state: "Tamil Nadu",
+    pinFrom: 600001,
+    pinTo: 600119,
+    tier: 1,
+    rtoFactor: 0.75,
+    weight: 7,
+  },
+  {
+    city: "Kolkata",
+    state: "West Bengal",
+    pinFrom: 700001,
+    pinTo: 700156,
+    tier: 1,
+    rtoFactor: 1.0,
+    weight: 6,
+  },
+  {
+    city: "Pune",
+    state: "Maharashtra",
+    pinFrom: 411001,
+    pinTo: 411062,
+    tier: 1,
+    rtoFactor: 0.75,
+    weight: 6,
+  },
+  {
+    city: "Ahmedabad",
+    state: "Gujarat",
+    pinFrom: 380001,
+    pinTo: 380061,
+    tier: 2,
+    rtoFactor: 0.85,
+    weight: 4,
+  },
+  {
+    city: "Jaipur",
+    state: "Rajasthan",
+    pinFrom: 302001,
+    pinTo: 302039,
+    tier: 2,
+    rtoFactor: 1.1,
+    weight: 4,
+  },
+  {
+    city: "Lucknow",
+    state: "Uttar Pradesh",
+    pinFrom: 226001,
+    pinTo: 226031,
+    tier: 2,
+    rtoFactor: 1.25,
+    weight: 4,
+  },
+  {
+    city: "Patna",
+    state: "Bihar",
+    pinFrom: 800001,
+    pinTo: 800030,
+    tier: 2,
+    rtoFactor: 1.5,
+    weight: 3,
+  },
+  {
+    city: "Indore",
+    state: "Madhya Pradesh",
+    pinFrom: 452001,
+    pinTo: 452020,
+    tier: 2,
+    rtoFactor: 1.0,
+    weight: 3,
+  },
+  {
+    city: "Nagpur",
+    state: "Maharashtra",
+    pinFrom: 440001,
+    pinTo: 440037,
+    tier: 2,
+    rtoFactor: 0.95,
+    weight: 2,
+  },
+  {
+    city: "Guwahati",
+    state: "Assam",
+    pinFrom: 781001,
+    pinTo: 781040,
+    tier: 2,
+    rtoFactor: 1.3,
+    weight: 2,
+  },
+  {
+    city: "Bhubaneswar",
+    state: "Odisha",
+    pinFrom: 751001,
+    pinTo: 751030,
+    tier: 2,
+    rtoFactor: 1.15,
+    weight: 2,
+  },
+  {
+    city: "Kochi",
+    state: "Kerala",
+    pinFrom: 682001,
+    pinTo: 682040,
+    tier: 2,
+    rtoFactor: 0.7,
+    weight: 2,
+  },
+  {
+    city: "Chandigarh",
+    state: "Chandigarh",
+    pinFrom: 160001,
+    pinTo: 160036,
+    tier: 2,
+    rtoFactor: 0.8,
+    weight: 2,
+  },
+  {
+    city: "Ranchi",
+    state: "Jharkhand",
+    pinFrom: 834001,
+    pinTo: 834012,
+    tier: 2,
+    rtoFactor: 1.4,
+    weight: 2,
+  },
+  {
+    city: "Gorakhpur",
+    state: "Uttar Pradesh",
+    pinFrom: 273001,
+    pinTo: 273016,
+    tier: 3,
+    rtoFactor: 1.7,
+    weight: 2,
+  },
+  {
+    city: "Darbhanga",
+    state: "Bihar",
+    pinFrom: 846001,
+    pinTo: 846009,
+    tier: 3,
+    rtoFactor: 1.9,
+    weight: 1.5,
+  },
+  {
+    city: "Bareilly",
+    state: "Uttar Pradesh",
+    pinFrom: 243001,
+    pinTo: 243006,
+    tier: 3,
+    rtoFactor: 1.6,
+    weight: 1.5,
+  },
+  {
+    city: "Muzaffarpur",
+    state: "Bihar",
+    pinFrom: 842001,
+    pinTo: 842005,
+    tier: 3,
+    rtoFactor: 1.8,
+    weight: 1.5,
+  },
+  {
+    city: "Ajmer",
+    state: "Rajasthan",
+    pinFrom: 305001,
+    pinTo: 305009,
+    tier: 3,
+    rtoFactor: 1.4,
+    weight: 1,
+  },
+  {
+    city: "Siliguri",
+    state: "West Bengal",
+    pinFrom: 734001,
+    pinTo: 734015,
+    tier: 3,
+    rtoFactor: 1.5,
+    weight: 1,
+  },
+];
+
+export const FIRST_NAMES = [
+  "Aarav",
+  "Vivaan",
+  "Aditya",
+  "Arjun",
+  "Rohan",
+  "Karan",
+  "Rahul",
+  "Amit",
+  "Suresh",
+  "Vikram",
+  "Priya",
+  "Ananya",
+  "Diya",
+  "Isha",
+  "Kavya",
+  "Neha",
+  "Pooja",
+  "Sneha",
+  "Meera",
+  "Anjali",
+  "Rakesh",
+  "Manoj",
+  "Sunita",
+  "Rekha",
+  "Imran",
+  "Ayesha",
+  "Farhan",
+  "Zoya",
+  "Harpreet",
+  "Gurpreet",
+  "Lakshmi",
+  "Venkat",
+  "Siddharth",
+  "Nikhil",
+  "Tanvi",
+  "Ritika",
+  "Sanjay",
+  "Deepak",
+] as const;
+
+export const LAST_NAMES = [
+  "Sharma",
+  "Verma",
+  "Gupta",
+  "Singh",
+  "Kumar",
+  "Patel",
+  "Shah",
+  "Reddy",
+  "Iyer",
+  "Nair",
+  "Das",
+  "Banerjee",
+  "Mukherjee",
+  "Yadav",
+  "Mishra",
+  "Pandey",
+  "Khan",
+  "Ansari",
+  "Joshi",
+  "Kulkarni",
+  "Deshmukh",
+  "Chauhan",
+  "Rathore",
+  "Gill",
+  "Menon",
+  "Pillai",
+  "Saxena",
+  "Tiwari",
+] as const;
+
+export const JUNK_NAMES = ["test", "abc", "xyz", "asdf", "aaa", "Customer", "na"] as const;
+
+export const SOCIETIES = [
+  "Shanti Residency",
+  "Green Valley Apartments",
+  "Sai Krupa Society",
+  "Lake View Towers",
+  "Gokul Dham",
+  "Sunrise Enclave",
+  "Royal Palms",
+  "Shivaji Nagar Colony",
+  "Ashok Vihar",
+  "Rajendra Nagar",
+  "Indira Colony",
+  "Nehru Park Residency",
+] as const;
+
+export const LOCALITIES = [
+  "Sector 14",
+  "Phase 2",
+  "Main Bazaar",
+  "Civil Lines",
+  "Station Road",
+  "MG Road",
+  "Gandhi Nagar",
+  "Model Town",
+  "Old City",
+  "New Colony",
+  "Shastri Nagar",
+  "Lal Bagh",
+  "Railway Colony",
+] as const;
+
+/** Vague Hinglish landmark phrases that couriers struggle with. */
+export const VAGUE_LANDMARKS = [
+  "near hanuman mandir",
+  "mandir ke paas",
+  "near bus stand",
+  "school ke saamne",
+  "opposite petrol pump",
+  "near water tank",
+  "chowk ke paas",
+  "near masjid",
+  "peepal ped ke paas",
+  "near kirana store",
+  "behind sabzi mandi",
+  "gali no 3 ke andar",
+] as const;
+
+export const GOOD_LANDMARKS = [
+  "opposite HDFC Bank",
+  "next to Apollo Pharmacy",
+  "behind Big Bazaar",
+  "near Metro Station Gate 2",
+  "opposite DPS School main gate",
+  "above Reliance Trends",
+] as const;
+
+export interface Product {
+  sku: string;
+  name: string;
+  /** Price range in rupees. */
+  min: number;
+  max: number;
+}
+
+export const PRODUCTS: readonly Product[] = [
+  { sku: "APP-KRT", name: "Cotton kurta", min: 699, max: 1999 },
+  { sku: "APP-TSH", name: "Graphic t-shirt", min: 399, max: 899 },
+  { sku: "APP-SAR", name: "Printed saree", min: 1199, max: 4999 },
+  { sku: "FTW-SNK", name: "Canvas sneakers", min: 999, max: 2999 },
+  { sku: "BTY-SER", name: "Vitamin C face serum", min: 349, max: 999 },
+  { sku: "BTY-KIT", name: "Skincare gift kit", min: 999, max: 2499 },
+  { sku: "ACC-WAT", name: "Analog wrist watch", min: 1499, max: 5999 },
+  { sku: "ACC-BAG", name: "Vegan leather tote bag", min: 899, max: 2799 },
+  { sku: "HOM-BED", name: "Cotton bedsheet set", min: 799, max: 2199 },
+  { sku: "ELC-EAR", name: "Wireless earbuds", min: 1299, max: 3999 },
+  { sku: "NUT-WHY", name: "Whey protein 1kg", min: 1899, max: 3499 },
+] as const;

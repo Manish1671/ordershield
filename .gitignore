@@ -41,4 +41,7 @@ npm-debug.log*
 pnpm-debug.log*
 
 # Prisma generated client (rebuilt by `prisma generate` on install)
-apps/api/src/generated/
+packages/db/src/generated/
+
+# Simulator credentials (local synthetic brand)
+.sim/

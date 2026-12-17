@@ -7,7 +7,7 @@ import { loadConfig } from "./config";
 
 async function bootstrap(): Promise<void> {
   const config = loadConfig();
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   configureApp(app, config);
   app.enableShutdownHooks();
   await app.listen(config.API_PORT, "0.0.0.0");

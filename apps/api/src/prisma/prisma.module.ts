@@ -1,8 +1,7 @@
 import { Global, Inject, Module, type OnApplicationShutdown } from "@nestjs/common";
 import { APP_CONFIG, type AppConfig } from "../config";
-import type { PrismaClient } from "../generated/prisma/client";
-import { withTenantScope } from "../tenancy/tenant-scope.extension";
-import { createPrismaClient, SYSTEM_PRISMA, TENANT_PRISMA } from "./prisma";
+import { createPrismaClient, type PrismaClient, withTenantScope } from "@ordershield/db";
+import { SYSTEM_PRISMA, TENANT_PRISMA } from "./prisma";
 
 @Global()
 @Module({
