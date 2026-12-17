@@ -2,6 +2,29 @@
 
 ## Done
 
+### Phase 7: Merchant dashboard + analytics (2026-12-17)
+
+- **Analytics API:** `GET /analytics/overview?days=N` (orders, COD share, risk bands, statuses,
+  verification funnel and response rate, COD→prepaid conversions, outcomes and RTO rate, daily
+  series by risk band in IST) and `GET /analytics/pincodes?days=N` (per 3-digit PIN region:
+  volume, COD, high-risk share, average score, RTO rate). Rates are `null` when there is no
+  denominator, so "no data" is never shown as 0%.
+- **Savings** are only estimated when the brand sets its own RTO cost per order; the formula
+  (risky COD orders cancelled before shipping × that cost) is returned and shown with the number.
+- **Merchant review:** `POST /orders/:id/review` (OWNER/ADMIN) approves or cancels an order that
+  is on hold or awaiting the customer, closes any open customer link and records
+  `merchant.approved` / `merchant.cancelled` with the note and user.
+- **Dashboard (Next.js):** sign in / create account; overview (KPIs, orders per day, risk bands,
+  verification funnel, prepaid, savings, PIN-region heatmap with high-risk / RTO / volume views);
+  orders list (filters, search, keyset "load more"); order detail (risk reasons with weights,
+  items, timeline, customer history, address quality, actions, verifications, payments, approve /
+  cancel); rules (plain-English summaries, enable/disable, JSON editor validated with the shared
+  schema, dry run on an order); messages outbox; stores and API keys (secrets shown once); brand
+  settings. VIEWER users get read-only pages.
+- Verified: api tests (79) incl. analytics counts, tenant separation of regions, review rules; web
+  unit tests for formatting and rule text; browser run against the Docker stack with the seeded
+  demo brand and synthetic simulator orders.
+
 ### Phase 6: COD → prepaid online payment (2026-12-17)
 
 - **Payment model:** `payments` table (provider order id unique, amount and discount in paise,
@@ -143,8 +166,9 @@ showed the startup `ping` job being processed. `pnpm lint`, `pnpm typecheck`, `p
 
 ## Next
 
-**Phase 7: Merchant dashboard + analytics**: sign in/sign up, overview KPIs, orders list and
-detail timeline, rules editor, stores/API keys, settings, message outbox, pincode heatmap.
+**Phase 8: Outcomes + ML model**: record delivered / RTO outcomes (webhook, dashboard, simulator
+`outcomes` command driven by the synthetic personas), train a model on stored features, serve it
+from the risk service next to the rules model, and report its metrics from real (synthetic) runs.
 
 ## Known issues
 
@@ -169,6 +193,10 @@ detail timeline, rules editor, stores/API keys, settings, message outbox, pincod
 - Razorpay has only been exercised through unit tests (signature maths) and the mock provider;
   a run against Razorpay test mode needs test keys (`PAYMENT_PROVIDER=razorpay`, `RAZORPAY_*`).
 - A payment that fails at the provider after the link expired is recorded but cannot be retried.
+- Analytics aggregate a window of orders in memory; fine per brand today, move to SQL rollups if
+  volumes grow.
+- The dashboard is client-rendered behind a cookie check; there is no server-side route guard
+  (the API enforces auth on every call, so pages only ever show an error, never data).
 - No sweeper yet for orders left in RECEIVED if Redis was down at ingestion (planned Phase 9).
 
 ## Decisions log
@@ -206,6 +234,10 @@ detail timeline, rules editor, stores/API keys, settings, message outbox, pincod
 | 2026-12-17 | Address update by the customer counts as confirmation                         | One step for the customer; the old Address row stays for history.                                                        |
 | 2026-12-17 | ...unless a pay-online offer is open                                          | Otherwise fixing the address would silently throw away the prepaid offer.                                                |
 | 2026-12-17 | Payments behind a provider interface, mock by default outside production      | Whole flow is demoable and testable without keys; production refuses the mock.                                           |
+| 2026-12-17 | Analytics rates are null without a denominator                                | "No data" must not read as 0% (e.g. RTO rate before any outcome).                                                        |
+| 2026-12-17 | Savings estimate only with the brand's own RTO cost                           | Never invent metrics; the formula is shown next to the number.                                                           |
+| 2026-12-17 | PIN heatmap as a grid of 3-digit PIN regions, grouped by state                | Dependency-free and honest; an India map needs boundary data and adds little at demo volumes.                            |
+| 2026-12-17 | Rule editor is JSON validated by the shared zod schema, plus a dry run        | Same validation as the API, full expressiveness; a visual builder can come later.                                        |
 | 2026-12-17 | Paid state set idempotently from checkout and webhook                         | Razorpay may deliver the webhook before, after or instead of the browser callback.                                       |
 | 2026-12-17 | Current risk copied onto `orders` (riskScore/riskBand)                        | Lists and analytics filter by risk without a lateral join on assessments.                                                |
 | 2026-12-17 | Messages logged in a table; dev provider sends nothing                        | Audit trail for merchants; the demo works with no provider credentials.                                                  |

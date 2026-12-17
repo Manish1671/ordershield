@@ -1,9 +1,10 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@ordershield/db";
 import type {
   OrderListItem,
   OrderListQuery,
   OrderListResponse,
+  ReviewOrder,
   RiskBand,
 } from "@ordershield/shared";
 import { TENANT_PRISMA, type TenantPrisma } from "../prisma/prisma";
@@ -68,6 +69,7 @@ export class OrdersService {
         },
         events: { orderBy: { createdAt: "asc" } },
         outcome: true,
+        payments: { orderBy: { createdAt: "asc" } },
       },
     });
     if (!order) throw new NotFoundException("Order not found");
@@ -88,6 +90,53 @@ export class OrdersService {
         outcomes: Object.fromEntries(outcomes.map((o) => [o.status, o._count._all])),
       },
     };
+  }
+
+  /**
+   * A merchant releases or cancels an order that is on hold or still waiting on the customer.
+   * Any open verification link stops working, so the customer cannot overturn the decision.
+   */
+  async review(id: string, actor: { userId: string; brandId: string }, input: ReviewOrder) {
+    const approve = input.decision === "APPROVE";
+    const now = new Date();
+    await this.db.$transaction(async (tx) => {
+      const updated = await tx.order.updateMany({
+        where: { id, status: { in: ["ON_HOLD", "AWAITING_CUSTOMER"] } },
+        data: { status: approve ? "CONFIRMED" : "CANCELLED" },
+      });
+      if (updated.count === 0) {
+        const exists = await tx.order.count({ where: { id } });
+        if (!exists) throw new NotFoundException("Order not found");
+        throw new ConflictException("Only orders on hold or awaiting the customer can be reviewed");
+      }
+      await tx.verification.updateMany({
+        where: { orderId: id, status: { in: ["PENDING", "SENT"] } },
+        data: { status: "EXPIRED" },
+      });
+      await tx.orderAction.updateMany({
+        where: {
+          orderId: id,
+          status: { in: ["PENDING", "IN_PROGRESS"] },
+          type: { in: ["HOLD", "FLAG"] },
+        },
+        data: { status: "COMPLETED", executedAt: now },
+      });
+      await tx.orderAction.updateMany({
+        where: { orderId: id, status: { in: ["PENDING", "IN_PROGRESS"] } },
+        data: { status: "SKIPPED", error: "Merchant reviewed the order" },
+      });
+      await tx.orderEvent.create({
+        data: {
+          brandId: actor.brandId,
+          orderId: id,
+          type: approve ? "merchant.approved" : "merchant.cancelled",
+          actorType: "USER",
+          actorId: actor.userId,
+          payload: { note: input.note ?? null },
+        },
+      });
+    });
+    return this.detail(id);
   }
 }
 

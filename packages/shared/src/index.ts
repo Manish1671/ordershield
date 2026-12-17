@@ -7,3 +7,4 @@ export * from "./order-views";
 export * from "./risk";
 export * from "./rules";
 export * from "./settings";
+export * from "./analytics";

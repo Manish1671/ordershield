@@ -8,6 +8,7 @@ import { HealthModule } from "./health/health.module";
 import { IntegrationsModule } from "./integrations/integrations.module";
 import { OrdersModule } from "./orders/orders.module";
 import { PrismaModule } from "./prisma/prisma.module";
+import { AnalyticsModule } from "./analytics/analytics.module";
 import { PaymentsModule } from "./payments/payments.module";
 import { PublicModule } from "./public/public.module";
 import { QueueModule } from "./queue/queue.module";
@@ -46,6 +47,7 @@ class ConfigModule {}
     SettingsModule,
     PublicModule,
     PaymentsModule,
+    AnalyticsModule,
     HealthModule,
   ],
   providers: [{ provide: APP_INTERCEPTOR, useClass: TenantContextInterceptor }],
