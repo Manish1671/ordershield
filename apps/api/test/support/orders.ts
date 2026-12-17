@@ -57,14 +57,23 @@ export function postOrder(
   app: INestApplication,
   b: { storeId: string; secret: string; apiKey: string },
   payload: unknown,
-  opts: { signature?: string; storeId?: string; apiKey?: string } = {},
+  opts: { signature?: string; storeId?: string; apiKey?: string; path?: string } = {},
 ): request.Test {
   const raw = JSON.stringify(payload);
   return (request(app.getHttpServer()) as unknown as TestAgent)
-    .post("/webhooks/orders")
+    .post(opts.path ?? "/webhooks/orders")
     .set("content-type", "application/json")
     .set("x-api-key", opts.apiKey ?? b.apiKey)
     .set(STORE_HEADER, opts.storeId ?? b.storeId)
     .set(SIGNATURE_HEADER, opts.signature ?? signWebhook(b.secret, raw))
     .send(raw);
+}
+
+/** Signed POST to the outcome webhook. */
+export function postOutcome(
+  app: INestApplication,
+  b: { storeId: string; secret: string; apiKey: string },
+  payload: unknown,
+): request.Test {
+  return postOrder(app, b, payload, { path: "/webhooks/outcomes" });
 }

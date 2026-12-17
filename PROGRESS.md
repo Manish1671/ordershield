@@ -2,6 +2,35 @@
 
 ## Done
 
+### Phase 8: Outcomes + ML model (2026-12-17)
+
+- **Outcomes:** `POST /webhooks/outcomes` (store-signed, by external id) and
+  `PUT /orders/:id/outcome` (dashboard) record DELIVERED / RTO for approved or confirmed orders.
+  Redelivery is a no-op, a change is recorded as `outcome.corrected`. `GET
+/integrations/orders/ready-to-ship` (API key) lists shipped orders still without an outcome.
+- **Simulator courier:** `sim outcomes` pulls this store's ready-to-ship orders and reports a
+  deterministic synthetic outcome from hidden simulation assumptions (persona, city factor,
+  address quality, prepaid, address fixed). `send --days-ago/--span-days` now spreads orders over
+  a time window (fixes placement times that could land in the future with large `--from`).
+- **Model:** `ordershield_risk.train` reads each labelled order's latest assessment features,
+  splits by order time (newest 25% held out), fits a standardised logistic regression
+  (scikit-learn, training-only dependency) and evaluates it against the rules score on the same
+  held-out orders. The model is saved as reviewable JSON (no pickle) and served in pure Python.
+- **Serving modes:** `RISK_MODEL_MODE=rules|shadow|model`. Docker runs **shadow**: rules decide,
+  the model's RTO probability is stored with every assessment and shown on the order page.
+  `GET /v1/model` (and `/analytics/model`) expose the training data summary and metrics; the
+  dashboard has a Risk model page.
+- **First training run (synthetic):** a separate "ML Demo Brand (synthetic)", 6,000 simulated
+  orders over 60 days in six batches, each followed by `sim outcomes`; 3,701 orders shipped and
+  got an outcome (8.3% RTO). On the 926 newest held-out orders (7.6% RTO): model ROC AUC 0.761 vs
+  rules 0.682, PR AUC 0.215 vs 0.129, RTOs caught in the riskiest 20%: 55.7% vs 35.7%, Brier
+  0.066. Synthetic data from the simulator's own assumptions: this shows the pipeline works, not
+  real-world accuracy. Model file: `services/risk/models/rto-model.json`.
+- Verified: api tests (83) incl. outcome webhook idempotency/corrections, store scoping,
+  ready-to-ship, dashboard outcomes; risk tests (29) incl. model math, JSON round trip, shadow vs
+  model mode, training on generated data; simulator tests (12); browser check of the Risk model
+  page, shadow probability and outcome buttons.
+
 ### Phase 7: Merchant dashboard + analytics (2026-12-17)
 
 - **Analytics API:** `GET /analytics/overview?days=N` (orders, COD share, risk bands, statuses,
@@ -166,9 +195,9 @@ showed the startup `ping` job being processed. `pnpm lint`, `pnpm typecheck`, `p
 
 ## Next
 
-**Phase 8: Outcomes + ML model**: record delivered / RTO outcomes (webhook, dashboard, simulator
-`outcomes` command driven by the synthetic personas), train a model on stored features, serve it
-from the risk service next to the rules model, and report its metrics from real (synthetic) runs.
+**Phase 9: Testing, load testing, observability, CI**: structured logs and request ids, Prometheus
+metrics, rate limiting on auth and public endpoints, a sweeper for orders stuck in RECEIVED, a
+load test of the webhook path with real numbers, and a GitHub Actions pipeline.
 
 ## Known issues
 
@@ -197,6 +226,12 @@ from the risk service next to the rules model, and report its metrics from real 
   volumes grow.
 - The dashboard is client-rendered behind a cookie check; there is no server-side route guard
   (the API enforces auth on every call, so pages only ever show an error, never data).
+- Selection bias in model training: only shipped orders get outcomes, and the rules hold the
+  riskiest ones (fake phones, prior RTO), so those signals barely vary in the training data and
+  the model gives them little weight. The rules keep handling them; a real deployment would ship a
+  small random share of held orders (or use courier data) to learn from.
+- The simulator does not answer verification links yet, so in demo data orders awaiting the
+  customer never ship and never get outcomes.
 - No sweeper yet for orders left in RECEIVED if Redis was down at ingestion (planned Phase 9).
 
 ## Decisions log
@@ -238,6 +273,11 @@ from the risk service next to the rules model, and report its metrics from real 
 | 2026-12-17 | Savings estimate only with the brand's own RTO cost                           | Never invent metrics; the formula is shown next to the number.                                                           |
 | 2026-12-17 | PIN heatmap as a grid of 3-digit PIN regions, grouped by state                | Dependency-free and honest; an India map needs boundary data and adds little at demo volumes.                            |
 | 2026-12-17 | Rule editor is JSON validated by the shared zod schema, plus a dry run        | Same validation as the API, full expressiveness; a visual builder can come later.                                        |
+| 2026-12-17 | Outcomes only for approved/confirmed orders; corrections allowed and logged   | Couriers report shipped orders; mistakes happen and the timeline keeps both values.                                      |
+| 2026-12-17 | Logistic regression first, served from JSON                                   | Strong baseline, explainable coefficients, tiny safe artifact; no ML libraries in the service image.                     |
+| 2026-12-17 | Time-based train/test split, compared with the rules score on the same orders | Mirrors production (train on the past, score the future) and gives an honest baseline.                                   |
+| 2026-12-17 | Shadow mode by default                                                        | Rule thresholds are on the rules scale; the model earns the decision only after it is compared on real outcomes.         |
+| 2026-12-17 | ML dataset on its own synthetic brand                                         | Keeps the training data clean of earlier ad-hoc demo orders; training can be filtered by brand.                          |
 | 2026-12-17 | Paid state set idempotently from checkout and webhook                         | Razorpay may deliver the webhook before, after or instead of the browser callback.                                       |
 | 2026-12-17 | Current risk copied onto `orders` (riskScore/riskBand)                        | Lists and analytics filter by risk without a lateral join on assessments.                                                |
 | 2026-12-17 | Messages logged in a table; dev provider sends nothing                        | Audit trail for merchants; the demo works with no provider credentials.                                                  |

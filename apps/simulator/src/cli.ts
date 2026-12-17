@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import { loadSimConfig, saveConfig, DEFAULT_CONFIG_PATH } from "./config-file";
+import { reportOutcomes } from "./outcomes";
 import { pingApi } from "./ping";
 import { sendOrders } from "./send";
 import { setupSimulator } from "./setup";
@@ -65,7 +66,12 @@ program
   .option("--rate <n>", "orders per second (0 = unpaced)", "5")
   .option("--concurrency <n>", "max requests in flight", "4")
   .option("--cod-share <x>", "share of genuine buyers paying COD (0-1)", "0.65")
-  .option("--days-ago <n>", "place the first order this many days in the past", "0")
+  .option(
+    "--days-ago <n>",
+    "spread the orders evenly from this many days ago until now (0 = all placed now)",
+    "0",
+  )
+  .option("--span-days <n>", "spread over this many days instead (default: --days-ago)")
   .option("--config <path>", "credentials file", DEFAULT_CONFIG_PATH)
   .option("-q, --quiet", "only print the summary")
   .action(
@@ -77,6 +83,7 @@ program
       concurrency: string;
       codShare: string;
       daysAgo: string;
+      spanDays?: string;
       config: string;
       quiet?: boolean;
     }) => {
@@ -92,6 +99,10 @@ program
             concurrency: Math.max(1, Number(opts.concurrency)),
             codShare: Number(opts.codShare),
             startAt: new Date(Date.now() - Number(opts.daysAgo) * 86_400_000),
+            firstIndex: Number(opts.from),
+            spacingMs:
+              (Number(opts.spanDays ?? opts.daysAgo) * 86_400_000) /
+              Math.max(1, Number(opts.count)),
           },
           (order, outcome) => {
             if (!opts.quiet) {
@@ -113,5 +124,36 @@ program
       }
     },
   );
+
+program
+  .command("outcomes")
+  .description(
+    "Act as the courier: report a SYNTHETIC delivered/RTO outcome for this store's orders that are cleared to ship",
+  )
+  .option("--limit <n>", "maximum orders to report", "10000")
+  .option("--concurrency <n>", "max requests in flight", "8")
+  .option("--config <path>", "credentials file", DEFAULT_CONFIG_PATH)
+  .action(async (opts: { limit: string; concurrency: string; config: string }) => {
+    try {
+      const config = loadSimConfig(apiUrl(), opts.config);
+      const s = await reportOutcomes(config, {
+        limit: Number(opts.limit),
+        concurrency: Number(opts.concurrency),
+      });
+      console.log(
+        `Reported ${s.delivered + s.rto} synthetic outcomes: ${s.delivered} delivered, ${s.rto} RTO ` +
+          `(${s.skipped} skipped, ${s.failed} failed).`,
+      );
+      for (const [persona, c] of Object.entries(s.byPersona)) {
+        const n = c.delivered + c.rto;
+        console.log(
+          `  ${persona.padEnd(15)} ${String(n).padStart(5)} shipped, RTO ${((c.rto / n) * 100).toFixed(1)}%`,
+        );
+      }
+      if (s.failed > 0) process.exitCode = 1;
+    } catch (err) {
+      fail(err);
+    }
+  });
 
 void program.parseAsync();

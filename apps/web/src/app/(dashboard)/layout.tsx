@@ -10,6 +10,7 @@ const NAV = [
   { href: "/dashboard", label: "Overview" },
   { href: "/orders", label: "Orders" },
   { href: "/rules", label: "Rules" },
+  { href: "/model", label: "Risk model" },
   { href: "/messages", label: "Messages" },
   { href: "/integrations", label: "Stores & API keys" },
   { href: "/settings", label: "Settings" },

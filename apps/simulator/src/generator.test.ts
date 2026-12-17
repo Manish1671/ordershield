@@ -46,3 +46,17 @@ describe("synthetic order generator", () => {
     expect(parseExternalId("SHOP-1")).toBeNull();
   });
 });
+
+describe("placement times", () => {
+  it("are spaced from the run's first index and never in the future", () => {
+    const startAt = new Date(Date.now() - 10 * 86_400_000);
+    const opts = { seed: 9, codShare: 0.6, startAt, firstIndex: 1000, spacingMs: 86_400_000 };
+    const first = new Date(generateOrder(1000, opts).payload.placedAt).getTime();
+    const tenth = new Date(generateOrder(1009, opts).payload.placedAt).getTime();
+    expect(first - startAt.getTime()).toBeLessThan(60_001);
+    expect(tenth - first).toBeGreaterThan(8 * 86_400_000);
+    expect(new Date(generateOrder(1100, opts).payload.placedAt).getTime()).toBeLessThanOrEqual(
+      Date.now(),
+    );
+  });
+});

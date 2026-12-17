@@ -1,14 +1,15 @@
-"""Rules-based risk score v1.
+"""Risk score: rules v1, optionally alongside or replaced by a trained RTO model.
 
-An additive, explainable score: every point comes with a reason a merchant can read. The
-weights are starting assumptions, to be replaced by a model trained on real outcomes (Phase 8);
-the features computed here are stored with each assessment so that model has training data.
+The rules score is additive and explainable: every point comes with a reason a merchant can
+read. Its weights are starting assumptions. The features computed here are stored with each
+assessment and are what the trained model (see model.py / train.py) learns from.
 """
 
 import re
 from datetime import UTC, datetime, timedelta
 
 from ordershield_risk.address import assess_address
+from ordershield_risk.model import RtoModel
 from ordershield_risk.schemas import (
     OutcomeStats,
     Reason,
@@ -78,7 +79,11 @@ def _placed_hour_ist(placed_at: str) -> int | None:
     return (ts.astimezone(UTC) + IST).hour
 
 
-def score_order(req: ScoreRequest) -> ScoreResponse:
+def score_order(
+    req: ScoreRequest, model: RtoModel | None = None, mode: str = "rules"
+) -> ScoreResponse:
+    """Scores an order. With a model in "shadow" mode the rules score is kept and the model's
+    probability is recorded in the features; in "model" mode the probability (as %) is the score."""
     reasons: list[Reason] = []
 
     def add(code: str, message: str, weight: int) -> None:
@@ -183,11 +188,28 @@ def score_order(req: ScoreRequest) -> ScoreResponse:
         "placed_hour_ist": hour,
         "pincode_prefix": req.address.pincode[:3],
     }
+    model_version = MODEL_VERSION
+    if model is not None and mode in ("shadow", "model"):
+        probability = model.probability(features)
+        features["rules_score"] = score
+        features["model_rto_probability"] = round(probability, 4)
+        features["model_version"] = model.version
+        if mode == "model":
+            score = max(0, min(100, round(probability * 100)))
+            model_version = model.version
+            reasons.insert(
+                0,
+                Reason(
+                    code="MODEL_ESTIMATE",
+                    message=f"Model estimate: {probability:.0%} chance of RTO",
+                    weight=0,
+                ),
+            )
     return ScoreResponse(
         score=score,
         band=band_for(score),
         reasons=reasons,
         address_quality=quality,
         features=features,
-        model_version=MODEL_VERSION,
+        model_version=model_version,
     )

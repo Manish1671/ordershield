@@ -8,3 +8,4 @@ export * from "./risk";
 export * from "./rules";
 export * from "./settings";
 export * from "./analytics";
+export * from "./outcomes";

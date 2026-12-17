@@ -33,8 +33,12 @@ export interface GeneratorOptions {
   seed: number;
   /** Share of orders paid cash on delivery (0-1). */
   codShare: number;
-  /** Placement time of order 0; later orders follow a few minutes apart. */
+  /** Placement time of the run's first order (index `firstIndex`). */
   startAt: Date;
+  /** Index of the run's first order (orders are spaced from it). Default 0. */
+  firstIndex?: number;
+  /** Time between consecutive orders. Default 165 s. Orders never get a future timestamp. */
+  spacingMs?: number;
 }
 
 const PERSONAS: readonly (readonly [Persona, number])[] = [
@@ -184,7 +188,9 @@ export function generateOrder(index: number, opts: GeneratorOptions): SyntheticO
   const codShare = persona === "genuine" ? opts.codShare : Math.min(1, opts.codShare + 0.25);
   const paymentMethod = rng.chance(codShare) ? "COD" : "PREPAID";
 
-  const placedAt = new Date(opts.startAt.getTime() + index * rng.int(30, 300) * 1000);
+  const spacing = opts.spacingMs ?? 165_000;
+  const offset = (index - (opts.firstIndex ?? 0)) * spacing + rng.int(0, Math.min(spacing, 60_000));
+  const placedAt = new Date(Math.min(Date.now(), opts.startAt.getTime() + offset));
 
   return {
     index,

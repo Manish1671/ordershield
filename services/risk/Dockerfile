@@ -9,6 +9,8 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY src ./src
 RUN pip install .
+# Trained model (JSON); used when RISK_MODEL_MODE is shadow or model.
+COPY models ./models
 
 RUN useradd --create-home --uid 10001 app
 USER app

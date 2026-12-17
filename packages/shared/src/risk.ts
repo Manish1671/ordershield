@@ -56,3 +56,40 @@ export interface RiskScoreRequest {
   pincodeStats: OutcomeCounts;
   brandStats: OutcomeCounts;
 }
+
+interface RankingMetrics {
+  rocAuc: number;
+  prAuc: number;
+  /** Share of all RTOs found among the riskiest 20% of held-out orders. */
+  rtoCapturedAtTop20pct: number;
+}
+
+/** GET /v1/model on the risk service (and /analytics/model on the API). */
+export interface RiskModelInfo {
+  mode: "rules" | "shadow" | "model";
+  rulesVersion: string;
+  model: {
+    version: string;
+    trainedAt: string;
+    data: {
+      rows: number;
+      trainRows: number;
+      rtoRate: number;
+      split: string;
+      from: string;
+      to: string;
+      source: string;
+    };
+    metrics: {
+      testRows: number;
+      testRtoRate: number;
+      model: RankingMetrics & {
+        brier: number;
+        logLoss: number;
+        calibration: { predicted: number; observed: number; n: number }[];
+      };
+      rules: RankingMetrics;
+    };
+    coefficients: Record<string, number>;
+  } | null;
+}

@@ -1,6 +1,9 @@
 import { Body, Controller, HttpCode, Inject, Post, Req, Res, UseGuards } from "@nestjs/common";
 import {
   type OrderIngestResult,
+  type OutcomeResult,
+  type OutcomeWebhook,
+  OutcomeWebhookSchema,
   OrderWebhookPayloadSchema,
   type ParsedOrderWebhookPayload,
 } from "@ordershield/shared";
@@ -8,6 +11,7 @@ import type { Response } from "express";
 import { ApiKeyAuth } from "../auth/decorators";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { OrderIngestionService } from "../orders/order-ingestion.service";
+import { OutcomesService } from "../orders/outcomes.service";
 import { type SignedWebhookRequest, WebhookSignatureGuard } from "./webhook-signature.guard";
 
 /**
@@ -18,7 +22,10 @@ import { type SignedWebhookRequest, WebhookSignatureGuard } from "./webhook-sign
 @UseGuards(WebhookSignatureGuard)
 @Controller("webhooks")
 export class WebhooksController {
-  constructor(@Inject(OrderIngestionService) private readonly ingestion: OrderIngestionService) {}
+  constructor(
+    @Inject(OrderIngestionService) private readonly ingestion: OrderIngestionService,
+    @Inject(OutcomesService) private readonly outcomes: OutcomesService,
+  ) {}
 
   /** 201 for a new order, 200 for a redelivery of one already ingested. */
   @Post("orders")
@@ -34,5 +41,23 @@ export class WebhooksController {
     });
     if (result.duplicate) res.status(200);
     return result;
+  }
+
+  /** Delivery outcome for an order of this store (e.g. from the courier): delivered or RTO. */
+  @Post("outcomes")
+  @HttpCode(200)
+  outcome(
+    @Req() req: SignedWebhookRequest,
+    @Body(new ZodValidationPipe(OutcomeWebhookSchema)) body: OutcomeWebhook,
+  ): Promise<OutcomeResult> {
+    const principal = req.principal;
+    if (principal?.kind !== "apiKey") throw new Error("API key principal expected");
+    const { externalId, ...outcome } = body;
+    return this.outcomes.record(
+      { storeId: req.storeId as string, externalId },
+      outcome,
+      { type: "API_KEY", id: principal.apiKeyId },
+      principal.brandId,
+    );
   }
 }

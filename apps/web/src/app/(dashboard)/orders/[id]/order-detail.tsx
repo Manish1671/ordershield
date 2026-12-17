@@ -52,6 +52,7 @@ interface OrderDetail {
     reasons: RiskReason[];
     modelVersion: string;
     createdAt: string;
+    features: Record<string, unknown> | null;
   }[];
   actions: {
     id: string;
@@ -102,6 +103,19 @@ export function OrderDetailView({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  async function recordOutcome(status: "DELIVERED" | "RTO") {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await send(`/orders/${id}/outcome`, "PUT", { status });
+      reload();
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function review(decision: "APPROVE" | "CANCEL") {
     setBusy(true);
     setActionError(null);
@@ -121,6 +135,9 @@ export function OrderDetailView({ id }: { id: string }) {
   const risk = order.riskAssessments[0];
   const a = order.shippingAddress;
   const reviewable = order.status === "ON_HOLD" || order.status === "AWAITING_CUSTOMER";
+  const shippable = order.status === "APPROVED" || order.status === "CONFIRMED";
+  const shadowP = risk?.features?.model_rto_probability;
+  const shadowVersion = risk?.features?.model_version;
   const history = order.customerHistory;
 
   return (
@@ -172,6 +189,40 @@ export function OrderDetailView({ id }: { id: string }) {
         </Card>
       )}
 
+      {shippable && canEdit && (
+        <Card
+          className="mb-6"
+          title={order.outcome ? "Correct the delivery outcome" : "Delivery outcome"}
+        >
+          <p className="mb-3 text-sm text-slate-600">
+            Usually reported by your courier integration. Record it here if you track deliveries
+            elsewhere; outcomes feed the RTO rate, customer and PIN-code history, and model
+            training.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              disabled={busy || order.outcome?.status === "DELIVERED"}
+              onClick={() => void recordOutcome("DELIVERED")}
+            >
+              Delivered
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busy || order.outcome?.status === "RTO"}
+              onClick={() => void recordOutcome("RTO")}
+            >
+              Returned (RTO)
+            </Button>
+          </div>
+          {!reviewable && (
+            <div className="mt-3">
+              <ErrorNote>{actionError}</ErrorNote>
+            </div>
+          )}
+        </Card>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
           <Card
@@ -201,6 +252,12 @@ export function OrderDetailView({ id }: { id: string }) {
                     <li className="text-slate-500">No risk signals.</li>
                   )}
                 </ul>
+                {typeof shadowP === "number" && risk.modelVersion.startsWith("rules") && (
+                  <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+                    Trained model (shadow, {String(shadowVersion)}): {(shadowP * 100).toFixed(0)}%
+                    chance of RTO. Recorded for comparison; it does not change this order.
+                  </p>
+                )}
               </>
             ) : (
               <p className="text-sm text-slate-500">Not scored yet.</p>

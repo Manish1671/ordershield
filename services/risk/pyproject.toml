@@ -1,7 +1,7 @@
 [project]
 name = "ordershield-risk"
 version = "0.0.0"
-description = "OrderShield risk scoring and address quality service (rules first, ML later)."
+description = "OrderShield risk scoring and address quality service (rules model + trained RTO model)."
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.165,<1",
@@ -16,6 +16,13 @@ dev = [
     "mypy>=2.4",
     "pytest>=9.2",
     "ruff>=0.17",
+]
+
+# Training only (the service itself serves a model from its JSON file with no ML libraries).
+train = [
+    "numpy>=2.3",
+    "psycopg[binary]>=3.2",
+    "scikit-learn>=1.7",
 ]
 
 [build-system]
@@ -42,6 +49,10 @@ python_version = "3.12"
 strict = true
 mypy_path = "src"
 packages = ["ordershield_risk"]
+
+[[tool.mypy.overrides]]
+module = ["sklearn", "sklearn.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -33,7 +33,7 @@ if (first === "setup") {
     const code = run(findSystemPython(), ["-m", "venv", ".venv"]);
     if (code !== 0) process.exit(code);
   }
-  process.exit(run(venvPython, ["-m", "pip", "install", "--quiet", "-e", ".[dev]"]));
+  process.exit(run(venvPython, ["-m", "pip", "install", "--quiet", "-e", ".[dev,train]"]));
 }
 
 if (!existsSync(venvPython)) {

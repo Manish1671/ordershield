@@ -133,6 +133,9 @@ services:
     restart: unless-stopped
     environment:
       RISK_PORT: 8000
+      # rules | shadow (rules decide, model probability recorded) | model (model decides).
+      RISK_MODEL_MODE: ${RISK_MODEL_MODE:-shadow}
+      RISK_MODEL_PATH: /app/models/rto-model.json
     ports:
       - "8000:8000"
 

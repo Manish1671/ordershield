@@ -1,0 +1,150 @@
+{
+  "kind": "logistic-regression",
+  "version": "rto-lr-20261217-1108",
+  "featureNames": [
+    "is_cod",
+    "log_amount",
+    "item_count",
+    "address_quality",
+    "address_issue_count",
+    "pincode_mismatch",
+    "log_prior_orders",
+    "log_prior_delivered",
+    "prior_rto",
+    "prior_cancelled",
+    "pincode_rto_rate",
+    "pincode_known",
+    "phone_suspicious",
+    "name_suspicious",
+    "has_email",
+    "odd_hour"
+  ],
+  "mean": [
+    0.5891891891891892,
+    7.572955475618254,
+    1.2536936936936938,
+    0.9885225225225175,
+    0.21945945945945947,
+    0.0,
+    0.48017842079667783,
+    0.3342580930794317,
+    0.021261261261261263,
+    0.0,
+    0.11043769369369426,
+    0.021621621621621623,
+    0.0,
+    0.0018018018018018018,
+    0.6659459459459459,
+    0.17657657657657658
+  ],
+  "scale": [
+    0.49198098391277023,
+    0.7120248415967918,
+    0.5373943272246292,
+    0.02469228527689201,
+    0.4301054507988926,
+    1.0,
+    0.9154960442679596,
+    0.7468778056655031,
+    0.1585356248770778,
+    1.0,
+    0.05141940748075457,
+    0.14544458429268947,
+    1.0,
+    0.04240937764302709,
+    0.47165871456393704,
+    0.381309964702043
+  ],
+  "coef": [
+    1.097850211205035,
+    -0.13246601439442315,
+    0.19018559109647099,
+    -0.09092913593017884,
+    0.15741089495324484,
+    0.0,
+    0.3091833455662777,
+    -0.3851715715339762,
+    0.1261382006153482,
+    0.0,
+    -0.052551318955811215,
+    0.033991744023970205,
+    0.0,
+    0.13362161436594672,
+    -0.707102143693251,
+    -0.03997748396649383
+  ],
+  "intercept": -3.135571468813599,
+  "info": {
+    "trainedAt": "2026-12-17T11:08:38+00:00",
+    "data": {
+      "rows": 3701,
+      "trainRows": 2775,
+      "rtoRate": 0.0827,
+      "split": "by order time; newest share held out for testing",
+      "from": "2026-10-18T11:19:43.620000",
+      "to": "2026-12-17T10:40:11.271000",
+      "source": "synthetic (simulator)"
+    },
+    "metrics": {
+      "testRows": 926,
+      "testRtoRate": 0.0756,
+      "model": {
+        "rocAuc": 0.7611,
+        "prAuc": 0.215,
+        "brier": 0.0657,
+        "logLoss": 0.2411,
+        "rtoCapturedAtTop20pct": 0.5571,
+        "calibration": [
+          {
+            "predicted": 0.0057,
+            "observed": 0.0269,
+            "n": 186
+          },
+          {
+            "predicted": 0.0202,
+            "observed": 0.0216,
+            "n": 185
+          },
+          {
+            "predicted": 0.0467,
+            "observed": 0.0378,
+            "n": 185
+          },
+          {
+            "predicted": 0.0917,
+            "observed": 0.0811,
+            "n": 185
+          },
+          {
+            "predicted": 0.2704,
+            "observed": 0.2108,
+            "n": 185
+          }
+        ]
+      },
+      "rules": {
+        "rocAuc": 0.6824,
+        "prAuc": 0.1286,
+        "rtoCapturedAtTop20pct": 0.3571
+      }
+    },
+    "coefficients": {
+      "is_cod": 1.0979,
+      "log_amount": -0.1325,
+      "item_count": 0.1902,
+      "address_quality": -0.0909,
+      "address_issue_count": 0.1574,
+      "pincode_mismatch": 0.0,
+      "log_prior_orders": 0.3092,
+      "log_prior_delivered": -0.3852,
+      "prior_rto": 0.1261,
+      "prior_cancelled": 0.0,
+      "pincode_rto_rate": -0.0526,
+      "pincode_known": 0.034,
+      "phone_suspicious": 0.0,
+      "name_suspicious": 0.1336,
+      "has_email": -0.7071,
+      "odd_hour": -0.04
+    }
+  }
+}
