@@ -6,6 +6,7 @@ import type {
   ReadyToShipResponse,
   RecordOutcome,
 } from "@ordershield/shared";
+import { outcomesRecorded } from "../observability/metrics";
 import { TENANT_PRISMA, type TenantPrisma } from "../prisma/prisma";
 
 type Actor = { type: "USER" | "API_KEY"; id: string };
@@ -64,6 +65,7 @@ export class OutcomesService {
           payload: { status: input.status, previous, reason: input.reason ?? null },
         },
       });
+      outcomesRecorded.inc({ status: input.status, source: data.source });
       return { orderId: order.id, status: input.status, changed: true };
     });
   }

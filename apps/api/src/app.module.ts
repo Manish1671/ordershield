@@ -5,6 +5,7 @@ import { AuthModule } from "./auth/auth.module";
 import { SECRET_BOX, SecretBox } from "./common/secret-box";
 import { APP_CONFIG, type AppConfig, loadConfig } from "./config";
 import { HealthModule } from "./health/health.module";
+import { ObservabilityModule } from "./observability/observability.module";
 import { IntegrationsModule } from "./integrations/integrations.module";
 import { OrdersModule } from "./orders/orders.module";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -49,6 +50,7 @@ class ConfigModule {}
     PaymentsModule,
     AnalyticsModule,
     HealthModule,
+    ObservabilityModule,
   ],
   providers: [{ provide: APP_INTERCEPTOR, useClass: TenantContextInterceptor }],
 })

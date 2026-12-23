@@ -67,7 +67,7 @@ export class OrderPipeline {
 
   async run(orderId: string, trigger: string): Promise<PipelineResult> {
     const request = await this.scoring.buildRequest(orderId);
-    const scored = request ? await this.scoring.score(orderId, trigger) : null;
+    const scored = request ? await this.scoring.score(orderId, trigger, request) : null;
     if (!request || !scored) return { scored: null, evaluation: null, verificationId: null };
 
     const order = await this.db.order.findUniqueOrThrow({

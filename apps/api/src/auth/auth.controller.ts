@@ -21,6 +21,7 @@ import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { APP_CONFIG, type AppConfig } from "../config";
 import { AuthService, type ClientMeta } from "./auth.service";
 import { clearAuthCookies, REFRESH_COOKIE, setAuthCookies } from "./cookies";
+import { RateLimit } from "../observability/rate-limit";
 import { CurrentPrincipal, Public } from "./decorators";
 import type { UserPrincipal } from "./principal";
 
@@ -32,6 +33,7 @@ export class AuthController {
   ) {}
 
   @Public()
+  @RateLimit("auth")
   @Post("signup")
   async signup(
     @Body(new ZodValidationPipe(SignupRequestSchema)) body: SignupRequest,
@@ -44,6 +46,7 @@ export class AuthController {
   }
 
   @Public()
+  @RateLimit("auth")
   @Post("login")
   @HttpCode(200)
   async login(
@@ -58,6 +61,7 @@ export class AuthController {
 
   /** Exchanges the refresh cookie for a new access + refresh cookie pair. */
   @Public()
+  @RateLimit("auth")
   @Post("refresh")
   @HttpCode(200)
   async refresh(

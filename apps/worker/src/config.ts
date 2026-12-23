@@ -7,6 +7,8 @@ const EnvSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     WORKER_HEALTH_PORT: z.coerce.number().int().positive().default(4100),
+    /** "json" (one JSON object per line) or "pretty". Default: json in production. */
+    LOG_FORMAT: z.enum(["json", "pretty"]).optional(),
     REDIS_URL: z.string().default("redis://localhost:6379"),
     /** BullMQ key prefix; must match the api's. */
     QUEUE_PREFIX: z.string().default("ordershield"),

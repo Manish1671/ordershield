@@ -11,6 +11,8 @@ import type { Response } from "express";
 import { ApiKeyAuth } from "../auth/decorators";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { OrderIngestionService } from "../orders/order-ingestion.service";
+import { ordersIngested } from "../observability/metrics";
+import { RateLimit } from "../observability/rate-limit";
 import { OutcomesService } from "../orders/outcomes.service";
 import { type SignedWebhookRequest, WebhookSignatureGuard } from "./webhook-signature.guard";
 
@@ -19,6 +21,7 @@ import { type SignedWebhookRequest, WebhookSignatureGuard } from "./webhook-sign
  * from the store's webhook secret (which store, and that the body is untampered and fresh).
  */
 @ApiKeyAuth()
+@RateLimit("webhook")
 @UseGuards(WebhookSignatureGuard)
 @Controller("webhooks")
 export class WebhooksController {
@@ -39,6 +42,7 @@ export class WebhooksController {
       type: "API_KEY",
       id: req.principal?.kind === "apiKey" ? req.principal.apiKeyId : "unknown",
     });
+    ordersIngested.inc({ result: result.duplicate ? "duplicate" : "created" });
     if (result.duplicate) res.status(200);
     return result;
   }

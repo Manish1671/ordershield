@@ -49,6 +49,16 @@ const EnvSchema = z
     RAZORPAY_KEY_SECRET: z.string().optional(),
     /** Secret set on the Razorpay webhook (Dashboard > Webhooks), for X-Razorpay-Signature. */
     RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+    /** "json" (one JSON object per line, for log shipping) or "pretty". Default: json in production. */
+    LOG_FORMAT: z.enum(["json", "pretty"]).optional(),
+    /** If set, GET /metrics needs `Authorization: Bearer <METRICS_TOKEN>`. */
+    METRICS_TOKEN: z.string().min(16).optional(),
+    /** Requests per client IP per minute; 0 disables a limit. */
+    RATE_LIMIT_AUTH_PER_MINUTE: z.coerce.number().int().min(0).default(10),
+    RATE_LIMIT_PUBLIC_PER_MINUTE: z.coerce.number().int().min(0).default(60),
+    RATE_LIMIT_WEBHOOK_PER_MINUTE: z.coerce.number().int().min(0).default(6000),
+    /** Reverse-proxy hops in front of the API (for the client IP used by rate limits). */
+    TRUST_PROXY: z.coerce.number().int().min(0).default(0),
     /** Send cookies only over HTTPS. Defaults to true in production. */
     COOKIE_SECURE: booleanFromString,
   })

@@ -92,9 +92,16 @@ export class ScoringService {
     };
   }
 
-  /** Scores the order and stores the assessment; returns null if the order no longer exists. */
-  async score(orderId: string, trigger: string): Promise<ScoredOrder | null> {
-    const request = await this.buildRequest(orderId);
+  /**
+   * Scores the order and stores the assessment; returns null if the order no longer exists.
+   * Pass `prebuilt` when the caller already built the request, to avoid querying history twice.
+   */
+  async score(
+    orderId: string,
+    trigger: string,
+    prebuilt?: RiskScoreRequest,
+  ): Promise<ScoredOrder | null> {
+    const request = prebuilt ?? (await this.buildRequest(orderId));
     if (!request) {
       this.logger.warn(`Order ${orderId} not found; skipping scoring`);
       return null;

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import { loadSimConfig, saveConfig, DEFAULT_CONFIG_PATH } from "./config-file";
+import { runLoadTest } from "./load";
 import { reportOutcomes } from "./outcomes";
 import { pingApi } from "./ping";
 import { sendOrders } from "./send";
@@ -119,6 +120,68 @@ program
             `COD ${summary.cod}. Personas ${JSON.stringify(summary.byPersona)}`,
         );
         if (summary.failed > 0) process.exitCode = 1;
+      } catch (err) {
+        fail(err);
+      }
+    },
+  );
+
+program
+  .command("load")
+  .description("load-test ingestion: unpaced signed orders, latency percentiles, worker drain time")
+  .option("-n, --count <n>", "number of orders", "1000")
+  .option("--concurrency <n>", "max requests in flight", "32")
+  .option("--seed <n>", "run seed", "4242")
+  .option("--from <n>", "index of the first order", "0")
+  .option("--worker-url <url>", "worker health/metrics address", "http://localhost:4100")
+  .option("--drain-timeout <s>", "how long to wait for the worker", "300")
+  .option("--json", "print the report as JSON")
+  .option("--config <path>", "credentials file", DEFAULT_CONFIG_PATH)
+  .action(
+    async (opts: {
+      count: string;
+      concurrency: string;
+      seed: string;
+      from: string;
+      workerUrl: string;
+      drainTimeout: string;
+      json?: boolean;
+      config: string;
+    }) => {
+      try {
+        const config = loadSimConfig(apiUrl(), opts.config);
+        const count = Number(opts.count);
+        const report = await runLoadTest(config, {
+          count,
+          seed: Number(opts.seed),
+          from: Number(opts.from),
+          concurrency: Math.max(1, Number(opts.concurrency)),
+          codShare: 0.65,
+          startAt: new Date(Date.now() - 86_400_000),
+          firstIndex: Number(opts.from),
+          spacingMs: 86_400_000 / Math.max(1, count),
+          workerUrl: opts.workerUrl,
+          drainTimeoutMs: Number(opts.drainTimeout) * 1000,
+        });
+        if (opts.json) {
+          console.log(JSON.stringify(report, null, 2));
+        } else {
+          const ms = (n: number) => `${n.toFixed(0)} ms`;
+          console.log(
+            `Webhook: ${report.orders} synthetic orders at concurrency ${report.concurrency} in ` +
+              `${report.sendSeconds.toFixed(1)}s (${report.requestsPerSecond.toFixed(0)} req/s), ` +
+              `${report.created} created, ${report.failed} failed. Latency p50 ${ms(report.latencyMs.p50)}, ` +
+              `p95 ${ms(report.latencyMs.p95)}, p99 ${ms(report.latencyMs.p99)}, max ${ms(report.latencyMs.max)}.`,
+          );
+          const p = report.pipeline;
+          console.log(
+            p
+              ? `Pipeline: ${p.scored} scored (${p.errors} job errors) within ${p.drainSeconds.toFixed(1)}s of the ` +
+                  `first request, ${p.ordersPerSecond.toFixed(0)} orders/s end to end, ${ms(p.avgJobMs)} average job.`
+              : "Pipeline: worker metrics not reachable; only webhook numbers measured.",
+          );
+        }
+        if (report.failed > 0) process.exitCode = 1;
       } catch (err) {
         fail(err);
       }

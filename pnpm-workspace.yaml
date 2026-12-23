@@ -23,3 +23,11 @@ minimumReleaseAgeExclude:
   - "@swc/core-win32-ia32-msvc@1.16.30"
   - "@swc/core-win32-x64-msvc@1.16.30"
   - "@swc/core@1.16.30"
+# Patched versions of packages pulled in by the Prisma CLI (GHSA-7589-6fvf-x4pw, GHSA-f763-mv98-7rv9).
+overrides:
+  effect: ^3.22.1
+  mysql2: ^3.25.0
+# Large packages can exceed the default 60 s on a slow connection. Set here, not as --config flags:
+# pnpm passes those on as strings, which breaks every request.
+fetchTimeout: 180000
+fetchRetries: 6

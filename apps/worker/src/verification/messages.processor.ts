@@ -3,6 +3,7 @@ import { Inject, Logger } from "@nestjs/common";
 import { runInTenant } from "@ordershield/db";
 import { JOBS, QUEUES, type VerificationJob } from "@ordershield/shared";
 import type { Job } from "bullmq";
+import { timed } from "../metrics";
 import { VerificationService } from "./verification.service";
 
 /** Consumes the `messages` queue: first message, reminders and expiry of verifications. */
@@ -16,8 +17,12 @@ export class MessagesProcessor extends WorkerHost {
 
   async process(job: Job<VerificationJob>): Promise<unknown> {
     const { brandId, verificationId } = job.data;
+    return timed(QUEUES.messages, job.name, () => this.run(job.name, brandId, verificationId));
+  }
+
+  private run(name: string, brandId: string, verificationId: string): Promise<unknown> {
     return runInTenant(brandId, () => {
-      switch (job.name) {
+      switch (name) {
         case JOBS.sendVerification:
           return this.verifications.send(verificationId, "verification");
         case JOBS.sendReminder:
@@ -25,8 +30,8 @@ export class MessagesProcessor extends WorkerHost {
         case JOBS.expireVerification:
           return this.verifications.expire(verificationId);
         default:
-          this.logger.warn(`Unknown job ${job.name} on ${QUEUES.messages}`);
-          return null;
+          this.logger.warn(`Unknown job ${name} on ${QUEUES.messages}`);
+          return Promise.resolve(null);
       }
     });
   }

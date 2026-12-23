@@ -10,10 +10,12 @@ import type { Request } from "express";
 import type { z } from "zod";
 import { Public } from "../auth/decorators";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
+import { RateLimit } from "../observability/rate-limit";
 import { PaymentsService } from "./payments.service";
 
 /** Customer pays online from the verification page (the token is the credential). */
 @Public()
+@RateLimit("public")
 @Controller("public/verifications/:token/pay")
 export class PublicPaymentsController {
   constructor(@Inject(PaymentsService) private readonly payments: PaymentsService) {}
@@ -46,6 +48,7 @@ export class PublicPaymentsController {
 
 /** Razorpay → OrderShield payment events, authenticated by X-Razorpay-Signature. */
 @Public()
+@RateLimit("webhook")
 @Controller("webhooks/razorpay")
 export class RazorpayWebhookController {
   constructor(@Inject(PaymentsService) private readonly payments: PaymentsService) {}

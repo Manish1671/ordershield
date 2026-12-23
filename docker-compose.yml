@@ -11,6 +11,7 @@ x-node-app: &node-app
 services:
   postgres:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-ordershield}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ordershield}
@@ -27,6 +28,7 @@ services:
 
   redis:
     image: redis:8-alpine
+    restart: unless-stopped
     ports:
       - "6379:6379"
     volumes:
@@ -61,6 +63,11 @@ services:
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      # One JSON object per log line, as a log shipper would want it.
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      RATE_LIMIT_AUTH_PER_MINUTE: ${RATE_LIMIT_AUTH_PER_MINUTE:-10}
+      RATE_LIMIT_PUBLIC_PER_MINUTE: ${RATE_LIMIT_PUBLIC_PER_MINUTE:-60}
+      RATE_LIMIT_WEBHOOK_PER_MINUTE: ${RATE_LIMIT_WEBHOOK_PER_MINUTE:-6000}
     ports:
       - "4000:4000"
     depends_on:
@@ -80,6 +87,7 @@ services:
     command: ["node", "apps/worker/dist/main.js"]
     environment:
       NODE_ENV: development
+      LOG_FORMAT: ${LOG_FORMAT:-json}
       WORKER_HEALTH_PORT: 4100
       REDIS_URL: redis://redis:6379
       DATABASE_URL: postgresql://${POSTGRES_USER:-ordershield}:${POSTGRES_PASSWORD:-ordershield}@postgres:5432/${POSTGRES_DB:-ordershield}
@@ -146,6 +154,35 @@ services:
     ports:
       - "8025:8025"
       - "1025:1025"
+
+  # Optional monitoring: `docker compose --profile monitoring up -d`, then http://localhost:3001.
+  # Anonymous read-only Grafana, reachable from this machine only.
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/ordershield.json
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
 
   # One-shot CLI, not a long-running service, so it sits behind a profile:
   #   docker compose run --rm simulator ping

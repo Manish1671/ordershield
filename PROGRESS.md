@@ -2,6 +2,26 @@
 
 ## Done
 
+### Phase 9: Testing, load testing, observability, CI (2026-12-23)
+
+- **Logs:** one JSON line per request with request id, route template, status, duration and brand;
+  ids and link tokens never reach the logs. Incoming `X-Request-Id` values are kept when sane.
+- **Metrics:** `GET /metrics` on the API (optional bearer token) and worker: request and job
+  durations, orders ingested, webhook rejections, payments, outcomes, rate limiting, queue depth.
+  `docker compose --profile monitoring up -d` adds Prometheus and a provisioned Grafana dashboard
+  on <http://localhost:3001>.
+- **Hardening:** per-IP rate limits on auth, public and webhook routes (Redis counters, fail open);
+  security headers on the API (helmet) and web app; patched two high-severity advisories in
+  packages pulled in by the Prisma CLI (`pnpm audit --prod` is clean); git history scanned for
+  common secret formats, none found.
+- **Resilience:** a sweeper re-queues orders stuck in RECEIVED. Fixed: with Redis down, BullMQ held
+  the store's webhook open indefinitely; the wait is now capped at 1 second and the order
+  is scored once Redis returns (checked by stopping Redis on the running stack). Postgres and Redis now restart with the rest of the stack.
+- **Load test:** `ordershield-sim load`; results and the first bottleneck (duplicate history queries
+  in the worker) are in [docs/performance.md](docs/performance.md).
+- **CI:** GitHub Actions workflow for format, lint, typecheck, tests, build and Docker images. Not
+  run yet: the repository has no remote.
+
 ### Phase 8: Outcomes + ML model (2026-12-17)
 
 - **Outcomes:** `POST /webhooks/outcomes` (store-signed, by external id) and
@@ -195,9 +215,8 @@ showed the startup `ping` job being processed. `pnpm lint`, `pnpm typecheck`, `p
 
 ## Next
 
-**Phase 9: Testing, load testing, observability, CI**: structured logs and request ids, Prometheus
-metrics, rate limiting on auth and public endpoints, a sweeper for orders stuck in RECEIVED, a
-load test of the webhook path with real numbers, and a GitHub Actions pipeline.
+**Phase 10: Deployment, README, demo**: push to GitHub and get CI green, deploy, public demo tenant,
+recruiter-facing README with architecture diagram and screenshots.
 
 ## Known issues
 
@@ -210,7 +229,6 @@ load test of the webhook path with real numbers, and a GitHub Actions pipeline.
 
 - Integration tests need Postgres running (`pnpm infra:up`); `pnpm test` fails fast with a clear
   message otherwise.
-- No rate limiting on login/signup yet (planned with the Phase 9 hardening).
 - Access-token role/brand claims can be up to 15 minutes stale after a role change (refresh
   re-reads the user). Acceptable now; revisit if user management lands.
 - `ApiKey.createdById`, `OrderAction.ruleId` and `Verification.actionId` are plain (non-composite)
@@ -232,7 +250,6 @@ load test of the webhook path with real numbers, and a GitHub Actions pipeline.
   small random share of held orders (or use courier data) to learn from.
 - The simulator does not answer verification links yet, so in demo data orders awaiting the
   customer never ship and never get outcomes.
-- No sweeper yet for orders left in RECEIVED if Redis was down at ingestion (planned Phase 9).
 
 ## Decisions log
 
@@ -281,3 +298,7 @@ load test of the webhook path with real numbers, and a GitHub Actions pipeline.
 | 2026-12-17 | Paid state set idempotently from checkout and webhook                         | Razorpay may deliver the webhook before, after or instead of the browser callback.                                       |
 | 2026-12-17 | Current risk copied onto `orders` (riskScore/riskBand)                        | Lists and analytics filter by risk without a lateral join on assessments.                                                |
 | 2026-12-17 | Messages logged in a table; dev provider sends nothing                        | Audit trail for merchants; the demo works with no provider credentials.                                                  |
+| 2026-12-23 | Rate limiter fails open when Redis is down                                    | Refusing every store webhook would lose orders; limits protect against abuse, not outages.                               |
+| 2026-12-23 | Webhook waits at most 1 s for the queue                                       | The order is already saved and the sweeper re-queues it; a late add is harmless (same job id).                           |
+| 2026-12-23 | Monitoring behind a compose profile                                           | Everyday development does not need two more containers.                                                                  |
+| 2026-12-23 | Row-level security still deferred                                             | The Prisma extension and composite FKs are tested; RLS needs a transaction per query.                                    |

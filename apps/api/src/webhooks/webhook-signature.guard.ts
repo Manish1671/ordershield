@@ -12,6 +12,7 @@ import { SIGNATURE_HEADER, STORE_HEADER, verifyWebhookSignature } from "@ordersh
 import { SECRET_BOX, type SecretBox } from "../common/secret-box";
 import { TENANT_PRISMA, type TenantPrisma } from "../prisma/prisma";
 import type { AuthenticatedRequest } from "../auth/principal";
+import { webhookRejections } from "../observability/metrics";
 
 export interface SignedWebhookRequest extends AuthenticatedRequest {
   rawBody?: Buffer;
@@ -48,7 +49,10 @@ export class WebhookSignatureGuard implements CanActivate {
         select: { webhookSecretEnc: true, isActive: true },
       }),
     );
-    if (!store) throw new UnauthorizedException("Unknown store");
+    if (!store) {
+      webhookRejections.inc({ reason: "unknown_store" });
+      throw new UnauthorizedException("Unknown store");
+    }
     if (!store.isActive) throw new ForbiddenException("Store is disabled");
     if (!req.rawBody) throw new BadRequestException("Empty body");
 
@@ -58,7 +62,10 @@ export class WebhookSignatureGuard implements CanActivate {
       req.rawBody,
       typeof signature === "string" ? signature : undefined,
     );
-    if (result !== "ok") throw new UnauthorizedException(`Webhook signature ${result}`);
+    if (result !== "ok") {
+      webhookRejections.inc({ reason: `signature_${result}` });
+      throw new UnauthorizedException(`Webhook signature ${result}`);
+    }
     req.storeId = storeId;
     return true;
   }

@@ -19,6 +19,16 @@ export interface SendSummary {
   byPersona: Record<string, number>;
   cod: number;
   seconds: number;
+  /** Round-trip time of each webhook call, in milliseconds (successful or not). */
+  latenciesMs: number[];
+}
+
+/** Nearest-rank percentile (p in 0-100) of unsorted values; NaN when empty. */
+export function percentile(values: readonly number[], p: number): number {
+  if (values.length === 0) return Number.NaN;
+  const sorted = [...values].sort((a, b) => a - b);
+  const rank = Math.ceil((p / 100) * sorted.length);
+  return sorted[Math.min(sorted.length, Math.max(1, rank)) - 1]!;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -38,6 +48,7 @@ export async function sendOrders(
     byPersona: {},
     cod: 0,
     seconds: 0,
+    latenciesMs: [],
   };
   const started = Date.now();
   const interval = opts.rate > 0 ? 1000 / opts.rate : 0;
@@ -49,6 +60,7 @@ export async function sendOrders(
     if (order.payload.paymentMethod === "COD") summary.cod++;
 
     const task = (async () => {
+      const t0 = performance.now();
       try {
         const result = await postSigned(config, "/webhooks/orders", order.payload, fetchFn);
         if (result.duplicate) summary.duplicates++;
@@ -61,6 +73,7 @@ export async function sendOrders(
           error instanceof HttpError ? `failed (${error.message})` : `failed (${String(error)})`,
         );
       } finally {
+        summary.latenciesMs.push(performance.now() - t0);
         summary.sent++;
       }
     })();

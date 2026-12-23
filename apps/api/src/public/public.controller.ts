@@ -8,11 +8,13 @@ import {
 import type { z } from "zod";
 import { Public } from "../auth/decorators";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
+import { RateLimit } from "../observability/rate-limit";
 import { PublicVerificationService } from "./public-verification.service";
 import { API_RISK_CLIENT, type AddressQualityClient } from "./risk.client";
 
 /** Customer-facing endpoints behind the verification link. No login: the token is the credential. */
 @Public()
+@RateLimit("public")
 @Controller("public/verifications/:token")
 export class PublicController {
   constructor(

@@ -12,11 +12,17 @@ WORKDIR /repo
 # Fetch dependencies from the lockfile alone so this layer caches across code changes.
 FROM base AS deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm fetch
+# The store is a cache mount, so an interrupted download resumes instead of starting over.
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
+    pnpm fetch --store-dir=/pnpm-store
 
 FROM deps AS build
 COPY . .
-RUN pnpm install --offline --frozen-lockfile
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
+    pnpm install --offline --frozen-lockfile --store-dir=/pnpm-store
+# Next.js inlines NEXT_PUBLIC_* at build time, so a deployment sets the public API address here.
+ARG NEXT_PUBLIC_API_URL=http://localhost:4000
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 RUN pnpm turbo run build --filter="./apps/*" --filter="./packages/*"
 
 FROM build AS runtime

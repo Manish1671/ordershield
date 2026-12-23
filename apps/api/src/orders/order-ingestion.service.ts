@@ -16,6 +16,9 @@ export interface IngestActor {
   id: string;
 }
 
+/** How long a webhook waits for Redis before leaving the order to the worker's sweeper. */
+const ENQUEUE_TIMEOUT_MS = 1000;
+
 /**
  * Turns a validated store payload into Customer + Address + Order + items + an
  * `order.received` event, atomically, then queues the order for scoring.
@@ -144,19 +147,27 @@ export class OrderIngestionService {
   /**
    * Queues scoring. The first scoring of an order has a fixed job id, so a retried ingest cannot
    * queue it twice. If Redis is down the order is still saved (status RECEIVED) and the worker's
-   * sweeper picks it up later.
+   * sweeper picks it up later. The wait is bounded because BullMQ otherwise holds the call until
+   * Redis returns, and the store's webhook with it; a late add is harmless (same job id).
    */
   async enqueueScoring(orderId: string, trigger = "order.received"): Promise<void> {
     const job: ScoreOrderJob = { brandId: requireTenantId(), orderId, trigger };
+    let timer: NodeJS.Timeout | undefined;
     try {
-      await this.ordersQueue.add(JOBS.scoreOrder, job, {
+      const added = this.ordersQueue.add(JOBS.scoreOrder, job, {
         jobId:
           trigger === "order.received"
             ? `score-${orderId}`
             : `score-${orderId}-${trigger}-${Date.now()}`,
       });
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("queue unavailable")), ENQUEUE_TIMEOUT_MS);
+      });
+      await Promise.race([added, timeout]);
     } catch (error) {
       this.logger.error(`Could not queue scoring for order ${orderId}: ${String(error)}`);
+    } finally {
+      clearTimeout(timer);
     }
   }
 }

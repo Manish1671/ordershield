@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: api
+    static_configs:
+      - targets: ["api:4000"]
+  - job_name: worker
+    # Keep the queue metrics' own `job` label (the BullMQ job name).
+    honor_labels: true
+    static_configs:
+      - targets: ["worker:4100"]

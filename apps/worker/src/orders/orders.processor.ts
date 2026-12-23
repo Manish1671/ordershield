@@ -3,6 +3,7 @@ import { Inject, Logger } from "@nestjs/common";
 import { runInTenant } from "@ordershield/db";
 import { JOBS, QUEUES, type ScoreOrderJob } from "@ordershield/shared";
 import type { Job } from "bullmq";
+import { timed } from "../metrics";
 import { OrderPipeline } from "./order-pipeline.service";
 
 /** Consumes the `orders` queue: score an order, then apply the brand's rules. */
@@ -20,6 +21,8 @@ export class OrdersProcessor extends WorkerHost {
       return null;
     }
     const { brandId, orderId, trigger } = job.data;
-    return runInTenant(brandId, () => this.pipeline.run(orderId, trigger));
+    return timed(QUEUES.orders, job.name, () =>
+      runInTenant(brandId, () => this.pipeline.run(orderId, trigger)),
+    );
   }
 }

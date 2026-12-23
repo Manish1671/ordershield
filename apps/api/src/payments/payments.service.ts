@@ -15,6 +15,7 @@ import type {
 import { SYSTEM_PRISMA, TENANT_PRISMA, type TenantPrisma } from "../prisma/prisma";
 import { PublicVerificationService } from "../public/public-verification.service";
 import { MockPaymentProvider, PAYMENT_PROVIDER, type PaymentProvider } from "./payment-provider";
+import { paymentsCompleted } from "../observability/metrics";
 
 /**
  * The COD -> prepaid nudge: a customer with a prepaid offer pays the discounted amount online.
@@ -180,7 +181,7 @@ export class PaymentsService {
       this.logger.warn(`Payment for unknown provider order ${providerOrderId}`);
       return false;
     }
-    return runInTenant(found.brandId, () =>
+    const paid = await runInTenant(found.brandId, () =>
       this.db.$transaction(async (tx) => {
         const updated = await tx.payment.updateMany({
           where: { id: found.id, status: { not: "PAID" } },
@@ -229,6 +230,8 @@ export class PaymentsService {
         return true;
       }),
     );
+    if (paid) paymentsCompleted.inc({ status: "PAID", provider: this.provider.name });
+    return paid;
   }
 
   private async markFailed(providerOrderId: string, reason: string): Promise<void> {
@@ -236,6 +239,7 @@ export class PaymentsService {
     if (!found || found.status !== "CREATED") return;
     await runInTenant(found.brandId, async () => {
       await this.db.payment.update({ where: { id: found.id }, data: { status: "FAILED" } });
+      paymentsCompleted.inc({ status: "FAILED", provider: this.provider.name });
       await this.db.orderEvent.create({
         data: {
           brandId: found.brandId,
