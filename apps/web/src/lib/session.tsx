@@ -3,25 +3,8 @@
 import type { AuthSessionResponse } from "@ordershield/shared";
 import { useRouter } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
-import { apiFetch } from "./api";
-
-/**
- * Fetches with the auth cookies; on a 401 tries the refresh cookie once and retries. Returns the
- * final response (still 401 when the session is gone).
- */
-export async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const res = await apiFetch(path, init);
-  if (res.status !== 401) return res;
-  const refreshed = await apiFetch("/auth/refresh", { method: "POST" }).catch(() => null);
-  return refreshed?.ok ? apiFetch(path, init) : res;
-}
-
-/** Error text from an API error body (NestJS `message` may be a string or a list). */
-export async function errorMessage(res: Response): Promise<string> {
-  const body = (await res.json().catch(() => ({}))) as { message?: string | string[] };
-  const msg = Array.isArray(body.message) ? body.message.join("; ") : body.message;
-  return msg ?? `Request failed (${res.status})`;
-}
+import { LogoMark } from "../components/logo";
+import { authedFetch } from "./api";
 
 const SessionContext = createContext<AuthSessionResponse | null>(null);
 
@@ -56,7 +39,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
   }, [router]);
 
   if (!session) {
-    return <p className="p-8 text-sm text-slate-500">Loading…</p>;
+    return (
+      <div role="status" aria-label="Loading" className="grid min-h-screen place-items-center">
+        <LogoMark className="size-10 animate-pulse" />
+      </div>
+    );
   }
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
 }

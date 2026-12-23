@@ -45,3 +45,6 @@ packages/db/src/generated/
 
 # Simulator credentials (local synthetic brand)
 .sim/
+
+# Written by `next dev`
+apps/web/AGENTS.md

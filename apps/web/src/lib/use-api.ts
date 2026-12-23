@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { authedFetch, errorMessage } from "./session";
+import { authedFetch, errorMessage } from "./api";
 
 export interface ApiState<T> {
   data: T | null;

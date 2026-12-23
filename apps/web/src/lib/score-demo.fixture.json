@@ -1,0 +1,362 @@
+[
+  {
+    "payment": "COD",
+    "address": "complete",
+    "history": "new",
+    "rupees": 1299,
+    "score": 30,
+    "band": "LOW",
+    "quality": 95,
+    "reasons": { "COD": 15, "NEW_CUSTOMER": 5 }
+  },
+  {
+    "payment": "COD",
+    "address": "complete",
+    "history": "new",
+    "rupees": 3499,
+    "score": 38,
+    "band": "MEDIUM",
+    "quality": 95,
+    "reasons": { "COD": 15, "ELEVATED_VALUE": 8, "NEW_CUSTOMER": 5 }
+  },
+  {
+    "payment": "COD",
+    "address": "complete",
+    "history": "new",
+    "rupees": 6999,
+    "score": 45,
+    "band": "MEDIUM",
+    "quality": 95,
+    "reasons": { "COD": 15, "HIGH_VALUE": 15, "NEW_CUSTOMER": 5 }
+  },
+  {
+    "payment": "COD",
+    "address": "complete",
+    "history": "accepted",
+    "rupees": 1299,
+    "score": 5,
+    "band": "LOW",
+    "quality": 95,
+    "reasons": { "CUSTOMER_TRUSTED": -20, "COD": 15 }
+  },
+  {
+    "payment": "COD",
+    "address": "complete",
+    "history": "accepted",
+    "rupees": 3499,
+    "score": 13,
+    "band": "LOW",
+    "quality": 95,
+    "reasons": { "CUSTOMER_TRUSTED": -20, "COD": 15, "ELEVATED_VALUE": 8 }
+  },
+  {
+    "payment": "COD",
+    "address": "complete",
+    "history": "accepted",
+    "rupees": 6999,
+    "score": 20,
+    "band": "LOW",
+    "quality": 95,
+    "reasons": { "CUSTOMER_TRUSTED": -20, "COD": 15, "HIGH_VALUE": 15 }
+  },
+  {
+    "payment": "COD",
+    "address": "complete",
+    "history": "refused",
+    "rupees": 1299,
+    "score": 45,
+    "band": "MEDIUM",
+    "quality": 95,
+    "reasons": { "CUSTOMER_PRIOR_RTO": 20, "COD": 15 }
+  },
+  {
+    "payment": "COD",
+    "address": "complete",
+    "history": "refused",
+    "rupees": 3499,
+    "score": 53,
+    "band": "MEDIUM",
+    "quality": 95,
+    "reasons": { "CUSTOMER_PRIOR_RTO": 20, "COD": 15, "ELEVATED_VALUE": 8 }
+  },
+  {
+    "payment": "COD",
+    "address": "complete",
+    "history": "refused",
+    "rupees": 6999,
+    "score": 60,
+    "band": "MEDIUM",
+    "quality": 95,
+    "reasons": { "CUSTOMER_PRIOR_RTO": 20, "COD": 15, "HIGH_VALUE": 15 }
+  },
+  {
+    "payment": "COD",
+    "address": "landmark",
+    "history": "new",
+    "rupees": 1299,
+    "score": 42,
+    "band": "MEDIUM",
+    "quality": 40,
+    "reasons": { "COD": 15, "ADDRESS_WEAK": 12, "NEW_CUSTOMER": 5 }
+  },
+  {
+    "payment": "COD",
+    "address": "landmark",
+    "history": "new",
+    "rupees": 3499,
+    "score": 50,
+    "band": "MEDIUM",
+    "quality": 40,
+    "reasons": { "COD": 15, "ADDRESS_WEAK": 12, "ELEVATED_VALUE": 8, "NEW_CUSTOMER": 5 }
+  },
+  {
+    "payment": "COD",
+    "address": "landmark",
+    "history": "new",
+    "rupees": 6999,
+    "score": 57,
+    "band": "MEDIUM",
+    "quality": 40,
+    "reasons": { "COD": 15, "HIGH_VALUE": 15, "ADDRESS_WEAK": 12, "NEW_CUSTOMER": 5 }
+  },
+  {
+    "payment": "COD",
+    "address": "landmark",
+    "history": "accepted",
+    "rupees": 1299,
+    "score": 17,
+    "band": "LOW",
+    "quality": 40,
+    "reasons": { "CUSTOMER_TRUSTED": -20, "COD": 15, "ADDRESS_WEAK": 12 }
+  },
+  {
+    "payment": "COD",
+    "address": "landmark",
+    "history": "accepted",
+    "rupees": 3499,
+    "score": 25,
+    "band": "LOW",
+    "quality": 40,
+    "reasons": { "CUSTOMER_TRUSTED": -20, "COD": 15, "ADDRESS_WEAK": 12, "ELEVATED_VALUE": 8 }
+  },
+  {
+    "payment": "COD",
+    "address": "landmark",
+    "history": "accepted",
+    "rupees": 6999,
+    "score": 32,
+    "band": "LOW",
+    "quality": 40,
+    "reasons": { "CUSTOMER_TRUSTED": -20, "COD": 15, "HIGH_VALUE": 15, "ADDRESS_WEAK": 12 }
+  },
+  {
+    "payment": "COD",
+    "address": "landmark",
+    "history": "refused",
+    "rupees": 1299,
+    "score": 57,
+    "band": "MEDIUM",
+    "quality": 40,
+    "reasons": { "CUSTOMER_PRIOR_RTO": 20, "COD": 15, "ADDRESS_WEAK": 12 }
+  },
+  {
+    "payment": "COD",
+    "address": "landmark",
+    "history": "refused",
+    "rupees": 3499,
+    "score": 65,
+    "band": "HIGH",
+    "quality": 40,
+    "reasons": { "CUSTOMER_PRIOR_RTO": 20, "COD": 15, "ADDRESS_WEAK": 12, "ELEVATED_VALUE": 8 }
+  },
+  {
+    "payment": "COD",
+    "address": "landmark",
+    "history": "refused",
+    "rupees": 6999,
+    "score": 72,
+    "band": "HIGH",
+    "quality": 40,
+    "reasons": { "CUSTOMER_PRIOR_RTO": 20, "COD": 15, "HIGH_VALUE": 15, "ADDRESS_WEAK": 12 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "complete",
+    "history": "new",
+    "rupees": 1299,
+    "score": 5,
+    "band": "LOW",
+    "quality": 95,
+    "reasons": { "PREPAID": -10, "NEW_CUSTOMER": 5 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "complete",
+    "history": "new",
+    "rupees": 3499,
+    "score": 13,
+    "band": "LOW",
+    "quality": 95,
+    "reasons": { "PREPAID": -10, "ELEVATED_VALUE": 8, "NEW_CUSTOMER": 5 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "complete",
+    "history": "new",
+    "rupees": 6999,
+    "score": 20,
+    "band": "LOW",
+    "quality": 95,
+    "reasons": { "HIGH_VALUE": 15, "PREPAID": -10, "NEW_CUSTOMER": 5 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "complete",
+    "history": "accepted",
+    "rupees": 1299,
+    "score": 0,
+    "band": "LOW",
+    "quality": 95,
+    "reasons": { "CUSTOMER_TRUSTED": -20, "PREPAID": -10 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "complete",
+    "history": "accepted",
+    "rupees": 3499,
+    "score": 0,
+    "band": "LOW",
+    "quality": 95,
+    "reasons": { "CUSTOMER_TRUSTED": -20, "PREPAID": -10, "ELEVATED_VALUE": 8 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "complete",
+    "history": "accepted",
+    "rupees": 6999,
+    "score": 0,
+    "band": "LOW",
+    "quality": 95,
+    "reasons": { "CUSTOMER_TRUSTED": -20, "HIGH_VALUE": 15, "PREPAID": -10 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "complete",
+    "history": "refused",
+    "rupees": 1299,
+    "score": 20,
+    "band": "LOW",
+    "quality": 95,
+    "reasons": { "CUSTOMER_PRIOR_RTO": 20, "PREPAID": -10 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "complete",
+    "history": "refused",
+    "rupees": 3499,
+    "score": 28,
+    "band": "LOW",
+    "quality": 95,
+    "reasons": { "CUSTOMER_PRIOR_RTO": 20, "PREPAID": -10, "ELEVATED_VALUE": 8 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "complete",
+    "history": "refused",
+    "rupees": 6999,
+    "score": 35,
+    "band": "MEDIUM",
+    "quality": 95,
+    "reasons": { "CUSTOMER_PRIOR_RTO": 20, "HIGH_VALUE": 15, "PREPAID": -10 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "landmark",
+    "history": "new",
+    "rupees": 1299,
+    "score": 17,
+    "band": "LOW",
+    "quality": 40,
+    "reasons": { "ADDRESS_WEAK": 12, "PREPAID": -10, "NEW_CUSTOMER": 5 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "landmark",
+    "history": "new",
+    "rupees": 3499,
+    "score": 25,
+    "band": "LOW",
+    "quality": 40,
+    "reasons": { "ADDRESS_WEAK": 12, "PREPAID": -10, "ELEVATED_VALUE": 8, "NEW_CUSTOMER": 5 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "landmark",
+    "history": "new",
+    "rupees": 6999,
+    "score": 32,
+    "band": "LOW",
+    "quality": 40,
+    "reasons": { "HIGH_VALUE": 15, "ADDRESS_WEAK": 12, "PREPAID": -10, "NEW_CUSTOMER": 5 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "landmark",
+    "history": "accepted",
+    "rupees": 1299,
+    "score": 0,
+    "band": "LOW",
+    "quality": 40,
+    "reasons": { "CUSTOMER_TRUSTED": -20, "ADDRESS_WEAK": 12, "PREPAID": -10 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "landmark",
+    "history": "accepted",
+    "rupees": 3499,
+    "score": 0,
+    "band": "LOW",
+    "quality": 40,
+    "reasons": { "CUSTOMER_TRUSTED": -20, "ADDRESS_WEAK": 12, "PREPAID": -10, "ELEVATED_VALUE": 8 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "landmark",
+    "history": "accepted",
+    "rupees": 6999,
+    "score": 7,
+    "band": "LOW",
+    "quality": 40,
+    "reasons": { "CUSTOMER_TRUSTED": -20, "HIGH_VALUE": 15, "ADDRESS_WEAK": 12, "PREPAID": -10 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "landmark",
+    "history": "refused",
+    "rupees": 1299,
+    "score": 32,
+    "band": "LOW",
+    "quality": 40,
+    "reasons": { "CUSTOMER_PRIOR_RTO": 20, "ADDRESS_WEAK": 12, "PREPAID": -10 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "landmark",
+    "history": "refused",
+    "rupees": 3499,
+    "score": 40,
+    "band": "MEDIUM",
+    "quality": 40,
+    "reasons": { "CUSTOMER_PRIOR_RTO": 20, "ADDRESS_WEAK": 12, "PREPAID": -10, "ELEVATED_VALUE": 8 }
+  },
+  {
+    "payment": "PREPAID",
+    "address": "landmark",
+    "history": "refused",
+    "rupees": 6999,
+    "score": 47,
+    "band": "MEDIUM",
+    "quality": 40,
+    "reasons": { "CUSTOMER_PRIOR_RTO": 20, "HIGH_VALUE": 15, "ADDRESS_WEAK": 12, "PREPAID": -10 }
+  }
+]

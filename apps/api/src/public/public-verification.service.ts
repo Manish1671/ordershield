@@ -56,7 +56,7 @@ export class PublicVerificationService {
               brand: { select: { name: true } },
               items: { select: { name: true, quantity: true, unitPricePaise: true } },
               shippingAddress: true,
-              payments: { where: { status: "PAID" }, select: { id: true }, take: 1 },
+              payments: { where: { status: "PAID" }, select: { amountPaise: true }, take: 1 },
             },
           },
         },
@@ -96,6 +96,7 @@ export class PublicVerificationService {
           suggestion,
         })),
         prepaidDiscountPaise: v.order.paymentMethod === "COD" ? v.prepaidDiscountPaise : null,
+        paidPaise: v.order.payments[0]?.amountPaise ?? null,
         expiresAt: v.expiresAt.toISOString(),
       };
     });

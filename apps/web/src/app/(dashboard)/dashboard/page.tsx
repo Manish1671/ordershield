@@ -1,17 +1,38 @@
 "use client";
 
-import type { AnalyticsOverview, PincodeHeatmap as Heatmap } from "@ordershield/shared";
+import type {
+  AnalyticsOverview,
+  OrderListResponse,
+  PincodeHeatmap as Heatmap,
+} from "@ordershield/shared";
+import { ArrowRight, CheckCircle2, Map, Store } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
-import { DailyChart, PincodeHeatmap, ShareBar } from "../../../components/charts";
-import { Card, Empty, ErrorNote, PageHeader, Stat } from "../../../components/ui";
+import { type ReactNode, useState } from "react";
+import {
+  BarList,
+  DailyChart,
+  PincodeHeatmap,
+  RiskMix,
+  Sparkline,
+  TableToggle,
+} from "../../../components/charts";
+import { PageHeader } from "../../../components/page-header";
+import {
+  buttonClass,
+  Card,
+  Empty,
+  ErrorNote,
+  RiskBadge,
+  Segmented,
+  Skeleton,
+} from "../../../components/ui";
 import { count, percent, rupees } from "../../../lib/format";
 import { useApi } from "../../../lib/use-api";
 
-const RANGES = [7, 30, 90] as const;
+const RANGES = [7, 30, 90].map((d) => ({ value: d, label: `${d} days` }));
 
 export default function OverviewPage() {
-  const [days, setDays] = useState<number>(30);
+  const [days, setDays] = useState(30);
   const overview = useApi<AnalyticsOverview>(`/analytics/overview?days=${days}`);
   const heatmap = useApi<Heatmap>(`/analytics/pincodes?days=${days}`);
   const o = overview.data;
@@ -20,179 +41,272 @@ export default function OverviewPage() {
     <>
       <PageHeader
         title="Overview"
-        subtitle="Counted from the orders stored for your brand. Demo data is synthetic."
-        actions={
-          <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
-            {RANGES.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setDays(d)}
-                className={`rounded-md px-3 py-1 ${days === d ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}
-              >
-                {d} days
-              </button>
-            ))}
-          </div>
-        }
+        subtitle="Counted from the orders stored for your brand. Demo brands hold synthetic orders."
+        actions={<Segmented label="Period" value={days} options={RANGES} onChange={setDays} />}
       />
       <ErrorNote>{overview.error}</ErrorNote>
       {!o ? (
-        overview.loading && <p className="text-sm text-slate-500">Loading…</p>
+        overview.loading && <OverviewSkeleton />
       ) : o.orders.total === 0 ? (
         <Card>
-          <Empty>
-            No orders in the last {days} days. Connect a store on{" "}
-            <Link href="/integrations" className="underline">
-              Stores &amp; API keys
-            </Link>{" "}
-            or run the simulator.
+          <Empty
+            icon={Store}
+            title={`No orders in the last ${days} days`}
+            action={
+              <Link href="/integrations" className={buttonClass()}>
+                Connect a store
+              </Link>
+            }
+          >
+            Orders appear here as soon as a connected store sends its first webhook. You can also
+            run the simulator to try it with synthetic orders.
           </Empty>
         </Card>
       ) : (
-        <div className="flex flex-col gap-6">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Stat
-              label="Orders"
-              value={count(o.orders.total)}
-              hint={`${rupees(o.orders.amountPaise)} · ${percent(o.orders.cod / o.orders.total)} COD`}
-            />
-            <Stat
-              label="High risk"
-              value={count(o.riskBands.HIGH)}
-              hint={`${percent(o.riskBands.HIGH / o.orders.total)} of orders · ${o.statuses.ON_HOLD} on hold`}
-            />
-            <Stat
-              label="Verification response"
-              value={percent(o.verification.responseRate)}
-              hint={`${o.verification.sent} sent · ${o.verification.open} awaiting reply`}
-            />
-            <Stat
-              label="RTO rate"
-              value={percent(o.outcomes.rtoRate, 1)}
-              hint={
-                o.outcomes.rtoRate === null
-                  ? "No delivery outcomes recorded yet"
-                  : `${o.outcomes.rto} of ${o.outcomes.rto + o.outcomes.delivered} shipped · COD ${percent(o.outcomes.codRtoRate, 1)}`
-              }
-            />
+        <div
+          className={`flex flex-col gap-5 transition-opacity ${overview.loading ? "opacity-60" : ""}`}
+        >
+          <KeyNumbers o={o} />
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <OrdersPerDay o={o} />
+            <WaitingForYou total={o.statuses.ON_HOLD} />
           </div>
-
-          <Card title="Orders per day">
-            <DailyChart points={o.daily} />
-          </Card>
-
-          <div className="grid gap-6 lg:grid-cols-3">
-            <Card title="Risk bands">
-              <div className="flex flex-col gap-3">
-                <ShareBar
-                  label="Low"
-                  value={o.riskBands.LOW}
-                  total={o.orders.total}
-                  color="#10b981"
-                />
-                <ShareBar
-                  label="Medium"
-                  value={o.riskBands.MEDIUM}
-                  total={o.orders.total}
-                  color="#f59e0b"
-                />
-                <ShareBar
-                  label="High"
-                  value={o.riskBands.HIGH}
-                  total={o.orders.total}
-                  color="#dc2626"
-                />
-                {o.riskBands.UNSCORED > 0 && (
-                  <ShareBar
-                    label="Not scored"
-                    value={o.riskBands.UNSCORED}
-                    total={o.orders.total}
-                    color="#94a3b8"
-                  />
-                )}
-              </div>
+          <div className="grid gap-5 lg:grid-cols-3">
+            <Card title="Risk mix" description="How this period's orders scored">
+              <RiskMix counts={o.riskBands} total={o.orders.total} />
             </Card>
-            <Card title="Customer verification">
-              <div className="flex flex-col gap-3">
-                <ShareBar
-                  label="Confirmed"
-                  value={o.verification.confirmed}
-                  total={o.verification.sent}
-                  color="#10b981"
-                />
-                <ShareBar
-                  label="Fixed address"
-                  value={o.verification.addressUpdated}
-                  total={o.verification.sent}
-                  color="#0ea5e9"
-                />
-                <ShareBar
-                  label="Cancelled"
-                  value={o.verification.cancelled}
-                  total={o.verification.sent}
-                  color="#dc2626"
-                />
-                <ShareBar
-                  label="Expired"
-                  value={o.verification.expired}
-                  total={o.verification.sent}
-                  color="#94a3b8"
-                />
-                <ShareBar
-                  label="Waiting"
-                  value={o.verification.open}
-                  total={o.verification.sent}
-                  color="#cbd5e1"
-                />
-              </div>
+            <Card
+              title="Customer replies"
+              description={`${count(o.verification.sent)} customers asked`}
+            >
+              <BarList
+                total={o.verification.sent}
+                items={[
+                  { label: "Confirmed", value: o.verification.confirmed },
+                  { label: "Fixed their address", value: o.verification.addressUpdated },
+                  { label: "Cancelled", value: o.verification.cancelled },
+                  { label: "No reply in time", value: o.verification.expired },
+                  { label: "Still waiting", value: o.verification.open },
+                ]}
+              />
             </Card>
-            <Card title="COD → prepaid">
-              <dl className="grid grid-cols-2 gap-y-3 text-sm">
-                <dt className="text-slate-500">Offers made</dt>
-                <dd className="text-right tabular-nums">{o.prepaid.offered}</dd>
-                <dt className="text-slate-500">Paid online</dt>
-                <dd className="text-right tabular-nums">
-                  {o.prepaid.converted} ({percent(o.prepaid.conversionRate)})
-                </dd>
-                <dt className="text-slate-500">Collected upfront</dt>
-                <dd className="text-right tabular-nums">{rupees(o.prepaid.collectedPaise)}</dd>
-                <dt className="text-slate-500">Discounts given</dt>
-                <dd className="text-right tabular-nums">{rupees(o.prepaid.discountPaise)}</dd>
-              </dl>
-            </Card>
+            <Prepaid o={o} />
           </div>
-
-          <Card title="Estimated RTO cost avoided">
-            {o.savings.estimatedPaise === null ? (
-              <p className="text-sm text-slate-600">
-                {o.savings.riskyCancelledBeforeShip} risky COD orders were cancelled before
-                shipping. Set your RTO cost per order in{" "}
-                <Link href="/settings" className="underline">
-                  Settings
-                </Link>{" "}
-                to see an estimate; OrderShield does not assume one.
-              </p>
-            ) : (
-              <p className="text-sm text-slate-600">
-                <span className="text-2xl font-semibold text-slate-900">
-                  {rupees(o.savings.estimatedPaise)}
-                </span>{" "}
-                = {o.savings.riskyCancelledBeforeShip} × ₹{o.savings.rtoCostRupees}.{" "}
-                {o.savings.formula}. An estimate: some of these orders might have been delivered.
-              </p>
-            )}
-          </Card>
-
-          <Card title="PIN-code regions">
+          <Savings o={o} />
+          <Card
+            title="Where risk comes from"
+            description="PIN regions in this period, busiest states first"
+          >
             {heatmap.data && heatmap.data.regions.length > 0 ? (
               <PincodeHeatmap regions={heatmap.data.regions} />
+            ) : heatmap.loading ? (
+              <Skeleton className="h-48" />
             ) : (
-              <Empty>No regions yet.</Empty>
+              <Empty icon={Map} title="No regions yet" />
             )}
+            <ErrorNote>{heatmap.error}</ErrorNote>
           </Card>
         </div>
       )}
     </>
+  );
+}
+
+function KeyNumbers({ o }: { o: AnalyticsOverview }) {
+  const { outcomes, verification } = o;
+  return (
+    <section
+      aria-label="Key numbers"
+      className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-card xl:grid-cols-4"
+    >
+      <KeyNumber
+        label="Orders"
+        value={count(o.orders.total)}
+        note={`${rupees(o.orders.amountPaise)}, ${percent(o.orders.cod / o.orders.total)} COD`}
+        trend={<Sparkline values={o.daily.map((d) => d.total)} />}
+      />
+      <KeyNumber
+        label="High risk"
+        value={count(o.riskBands.HIGH)}
+        note={`${percent(o.riskBands.HIGH / o.orders.total)} of orders`}
+        trend={<Sparkline values={o.daily.map((d) => d.high)} color="var(--high)" />}
+      />
+      <KeyNumber
+        label="Customers who replied"
+        value={percent(verification.responseRate)}
+        note={`${count(verification.sent)} asked, ${verification.open} still waiting`}
+        trend={<Meter value={verification.responseRate} color="var(--brand)" />}
+      />
+      <KeyNumber
+        label="Returned to origin"
+        value={percent(outcomes.rtoRate, 1)}
+        note={
+          outcomes.rtoRate === null
+            ? "No deliveries or returns recorded yet"
+            : `${outcomes.rto} of ${outcomes.rto + outcomes.delivered} shipped, COD ${percent(outcomes.codRtoRate, 1)}`
+        }
+        trend={<Meter value={outcomes.rtoRate} color="var(--high)" />}
+      />
+    </section>
+  );
+}
+
+function KeyNumber(props: { label: string; value: string; note: string; trend: ReactNode }) {
+  return (
+    <div className="flex flex-col bg-surface p-4 sm:p-5">
+      <p className="text-sm text-ink-2">{props.label}</p>
+      <p className="display mt-1 text-[2rem] leading-none tabular-nums sm:text-[2.5rem]">
+        {props.value}
+      </p>
+      <p className="mb-4 mt-1.5 text-[13px] leading-snug text-ink-3">{props.note}</p>
+      <div className="mt-auto flex h-7 items-end">{props.trend}</div>
+    </div>
+  );
+}
+
+function Meter({ value, color }: { value: number | null; color: string }) {
+  return (
+    <span className="block h-1.5 w-full rounded-full bg-track" aria-hidden="true">
+      <span
+        className="block h-full rounded-full"
+        style={{ width: `${(value ?? 0) * 100}%`, background: color }}
+      />
+    </span>
+  );
+}
+
+function OrdersPerDay({ o }: { o: AnalyticsOverview }) {
+  const [table, setTable] = useState(false);
+  return (
+    <Card title="Orders per day" actions={<TableToggle table={table} onChange={setTable} />}>
+      <DailyChart points={o.daily} table={table} />
+    </Card>
+  );
+}
+
+/** Orders on hold: the only ones that need a person. */
+function WaitingForYou({ total }: { total: number }) {
+  const { data, loading } = useApi<OrderListResponse>("/orders?status=ON_HOLD&limit=6");
+  const items = data?.items ?? [];
+  return (
+    <Card
+      flush
+      title="Waiting for your decision"
+      description={total > 0 ? `${count(total)} on hold in this period` : undefined}
+      className="flex flex-col"
+    >
+      {loading && !data ? (
+        <div className="flex flex-col gap-3 px-5 pb-5">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-11" />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <Empty icon={CheckCircle2} title="Nothing on hold">
+          Orders your rules hold for review show up here.
+        </Empty>
+      ) : (
+        <>
+          <ul className="divide-y divide-line border-t border-line">
+            {items.map((item) => (
+              <li key={item.id}>
+                <Link
+                  href={`/orders/${item.id}`}
+                  className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm hover:bg-inset"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">
+                      {item.orderNumber ?? item.externalId}
+                    </span>
+                    <span className="block truncate text-[13px] text-ink-3">
+                      {rupees(item.amountPaise)}, {item.city}
+                    </span>
+                  </span>
+                  <RiskBadge risk={item.risk} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link
+            href="/orders?status=ON_HOLD"
+            className="mt-auto flex items-center gap-1.5 border-t border-line px-5 py-3 text-sm font-medium text-brand-ink hover:bg-inset"
+          >
+            See all orders on hold
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function Prepaid({ o }: { o: AnalyticsOverview }) {
+  const { offered, converted, conversionRate, collectedPaise, discountPaise } = o.prepaid;
+  return (
+    <Card title="COD to prepaid" description="Discounts offered for paying online">
+      <p className="flex items-baseline gap-2">
+        <span className="display text-4xl leading-none tabular-nums">
+          {percent(conversionRate)}
+        </span>
+        <span className="text-sm text-ink-3">
+          {count(converted)} of {count(offered)} offers paid
+        </span>
+      </p>
+      <dl className="mt-5 divide-y divide-line border-t border-line text-sm">
+        <div className="flex justify-between py-2.5">
+          <dt className="text-ink-2">Collected before shipping</dt>
+          <dd className="font-medium tabular-nums">{rupees(collectedPaise)}</dd>
+        </div>
+        <div className="flex justify-between py-2.5">
+          <dt className="text-ink-2">Discounts given</dt>
+          <dd className="font-medium tabular-nums">{rupees(discountPaise)}</dd>
+        </div>
+      </dl>
+    </Card>
+  );
+}
+
+function Savings({ o }: { o: AnalyticsOverview }) {
+  const { estimatedPaise, riskyCancelledBeforeShip: cancelled, rtoCostRupees, formula } = o.savings;
+  return (
+    <section className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-2xl bg-[#1d2f8c] px-6 py-5 text-white">
+      <div>
+        <p className="text-sm text-white/80">Return shipping avoided (estimate)</p>
+        <p className="display mt-1 text-4xl leading-none tabular-nums">
+          {estimatedPaise === null ? "Not set up yet" : rupees(estimatedPaise)}
+        </p>
+      </div>
+      {estimatedPaise === null ? (
+        <>
+          <p className="max-w-[52ch] flex-1 text-sm leading-relaxed text-white/85">
+            {cancelled} risky COD orders were cancelled before shipping. Add what one return costs
+            you to see the estimate. OrderShield never assumes a figure.
+          </p>
+          <Link
+            href="/settings"
+            className="inline-flex h-10 items-center rounded-lg bg-white px-4 text-sm font-medium text-[#1d2f8c] hover:bg-white/90"
+          >
+            Add your cost
+          </Link>
+        </>
+      ) : (
+        <p className="max-w-[60ch] text-sm leading-relaxed text-white/85">
+          {cancelled} × ₹{rtoCostRupees}. {formula}. An estimate: some of these orders might have
+          been delivered.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <div role="status" aria-label="Loading overview" className="flex flex-col gap-5">
+      <Skeleton className="h-40 rounded-2xl" />
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <Skeleton className="h-96 rounded-2xl" />
+        <Skeleton className="h-96 rounded-2xl" />
+      </div>
+    </div>
   );
 }

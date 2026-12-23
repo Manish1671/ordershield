@@ -1,7 +1,8 @@
 "use client";
 
-import type { PaymentIntentView, PublicVerificationView } from "@ordershield/shared";
+import type { PaymentIntentView } from "@ordershield/shared";
 import { useState } from "react";
+import { Button } from "../../../components/ui";
 import { apiFetch } from "../../../lib/api";
 import { rupees } from "../../../lib/format";
 
@@ -76,7 +77,7 @@ export function PayOnline(props: {
             }),
           }).then(props.onDone);
         },
-        theme: { color: "#047857" },
+        theme: { color: "#2b4acb" },
       }).open();
     } catch (error) {
       props.onError((error as Error).message);
@@ -102,40 +103,30 @@ export function PayOnline(props: {
   const payable = props.orderAmountPaise - props.discountPaise;
   if (mock) {
     return (
-      <section className="flex flex-col gap-3 rounded-xl border-2 border-dashed border-amber-400 bg-amber-50 p-5">
-        <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
-          Test checkout, no real money moves
-        </p>
-        <p className="text-lg font-semibold">Pay {rupees(mock.amountPaise)}</p>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void finishMock("success")}
-          className="rounded-lg bg-emerald-700 px-4 py-3 font-medium text-white disabled:opacity-60"
-        >
-          Simulate successful payment
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void finishMock("failure")}
-          className="text-sm text-slate-600 underline"
-        >
+      <section className="flex flex-col gap-3 rounded-2xl border-2 border-dashed border-medium bg-warn-soft p-5">
+        <p className="text-sm font-medium text-warn-ink">Test checkout. No real money moves.</p>
+        <p className="display text-3xl leading-none">Pay {rupees(mock.amountPaise)}</p>
+        <Button size="lg" disabled={busy} onClick={() => void finishMock("success")}>
+          Simulate a successful payment
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={() => void finishMock("failure")}>
           Simulate a failed payment
-        </button>
+        </Button>
       </section>
     );
   }
   return (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={() => void start()}
-      className="rounded-lg bg-amber-500 px-4 py-3 font-medium text-slate-900 hover:bg-amber-400 disabled:opacity-60"
-    >
-      Pay {rupees(payable)} online and save {rupees(props.discountPaise)}
-    </button>
+    <div className="rounded-2xl bg-brand-soft p-5">
+      <p className="font-semibold text-brand-ink">
+        Pay online and save {rupees(props.discountPaise)}
+      </p>
+      <p className="mt-1.5 flex items-baseline gap-2.5">
+        <span className="display text-4xl leading-none tabular-nums">{rupees(payable)}</span>
+        <s className="tabular-nums text-ink-3">{rupees(props.orderAmountPaise)}</s>
+      </p>
+      <Button size="lg" disabled={busy} onClick={() => void start()} className="mt-4 h-14 w-full">
+        {busy ? "Opening checkout…" : `Pay ${rupees(payable)} now`}
+      </Button>
+    </div>
   );
 }
-
-export type { PublicVerificationView };

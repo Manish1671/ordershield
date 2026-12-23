@@ -29,3 +29,12 @@ export function humanize(value: string): string {
   const s = value.replaceAll("_", " ").replaceAll(".", " ").toLowerCase();
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+/** "12 Dec" from a calendar day ("2026-12-12") or a timestamp, in India time. */
+export function shortDate(value: string): string {
+  return new Date(value).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Kolkata",
+  });
+}

@@ -2,6 +2,24 @@
 
 ## Done
 
+### Frontend redesign (2026-12-23)
+
+- **Design system:** colour tokens for light and dark mode in `globals.css`, self-hosted fonts (Anek
+  Latin, Instrument Sans), shared components in `components/`. Green, amber and red only ever mean
+  risk or outcome, so the brand colour is blue. Chart colours were checked for colour blindness.
+- **New:** home page with a live scoring demo, sign-in and sign-up, app shell with a phone menu, order
+  tracking line and score breakdown, form-based rule editor (JSON still available), PIN heatmap,
+  chart/table switch, 404 page. The customer page was redesigned for phones first.
+- **Fixed on the way:**
+  - Requests that found the session expired at the same moment each refreshed it. The API treats a
+    reused refresh token as theft, so users were signed out. They now share one refresh.
+  - The customer's "paid" page showed the price before the discount. The API now returns `paidPaise`.
+- The scoring demo uses 36 results recorded from the risk service (`score-demo.fixture.json`). Record
+  them again if the scoring points change.
+- Verified: 240 tests, lint, typecheck and builds pass. Dashboard pages were checked in a browser at
+  desktop and phone widths, dark mode on the main pages, and the address fix → mock payment journey
+  on a phone width.
+
 ### Phase 10, part 1: Ready to publish (2026-12-23)
 
 - **Simulated customers:** `sim respond` answers verification links (confirm, fix the address, pay with
@@ -230,6 +248,8 @@ running at a low rate, record a short demo video.
 
 ## Known issues
 
+- `lib/score-demo.fixture.json` is a recording: nothing fails if the risk service's points change.
+
 - One Docker image is built for all Node apps (includes every app's build output); fine for local
   dev, to be split into slim per-app images in Phase 10.
 - Containers run built output, so there is no hot reload inside Docker; use `pnpm dev` with
@@ -311,3 +331,4 @@ running at a low rate, record a short demo video.
 | 2026-12-23 | Webhook waits at most 1 s for the queue                                       | The order is already saved and the sweeper re-queues it; a late add is harmless (same job id).                           |
 | 2026-12-23 | Monitoring behind a compose profile                                           | Everyday development does not need two more containers.                                                                  |
 | 2026-12-23 | Row-level security still deferred                                             | The Prisma extension and composite FKs are tested; RLS needs a transaction per query.                                    |
+| 2026-12-23 | Concurrent 401s share one session refresh (in-flight promise + Web Lock)      | Refresh tokens are single use and reuse revokes the session, so tabs and parallel requests must not race.                |

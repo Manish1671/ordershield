@@ -1,23 +1,27 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { AuthForm, Field } from "../../components/auth-form";
+import { AuthField, AuthForm } from "../../components/auth-form";
+
+export const metadata: Metadata = { title: "Sign in" };
 
 export default function LoginPage() {
   return (
     <AuthForm
-      title="Merchant sign in"
+      title="Welcome back"
+      subtitle="Sign in to your brand's dashboard."
       endpoint="/auth/login"
       submitLabel="Sign in"
       footer={
         <>
           New to OrderShield?{" "}
-          <Link href="/signup" className="font-medium text-emerald-700 underline">
+          <Link href="/signup" className="font-medium text-brand-ink underline">
             Create an account
           </Link>
         </>
       }
     >
-      <Field label="Email" name="email" type="email" autoComplete="email" />
-      <Field label="Password" name="password" type="password" autoComplete="current-password" />
+      <AuthField label="Email" name="email" type="email" autoComplete="email" />
+      <AuthField label="Password" name="password" type="password" autoComplete="current-password" />
     </AuthForm>
   );
 }

@@ -1,16 +1,31 @@
-import type { Metadata } from "next";
+import "@fontsource-variable/anek-latin/wdth.css";
+import "@fontsource-variable/instrument-sans/wght.css";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { THEME_SCRIPT } from "../lib/theme-script";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "OrderShield",
-  description: "Reduce failed cash-on-delivery (RTO) orders for D2C brands.",
+  title: { default: "OrderShield: fewer failed COD orders", template: "%s · OrderShield" },
+  description:
+    "Score every cash-on-delivery order, check with the customer before it ships, and cut returns to origin.",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f3f5f9" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d1222" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">{children}</body>
+    // The theme script sets data-theme before React hydrates.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="min-h-screen">{children}</body>
     </html>
   );
 }

@@ -79,7 +79,7 @@ export type Comparison = z.infer<typeof ComparisonSchema>;
 export type RuleCondition =
   { all: RuleCondition[] } | { any: RuleCondition[] } | { not: RuleCondition } | Comparison;
 
-export const RuleConditionSchema: z.ZodType<RuleCondition> = z.lazy(() =>
+export const RuleConditionSchema: z.ZodType<RuleCondition, RuleCondition> = z.lazy(() =>
   z.union([
     z.object({ all: z.array(RuleConditionSchema).min(1).max(50) }).strict(),
     z.object({ any: z.array(RuleConditionSchema).min(1).max(50) }).strict(),

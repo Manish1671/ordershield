@@ -1,9 +1,11 @@
 "use client";
 
+import { Mail, MessageCircle, MessageSquareText, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { Badge, Card, Empty, ErrorNote, PageHeader } from "../../../components/ui";
+import { PageHeader } from "../../../components/page-header";
+import { Badge, buttonClass, Card, Empty, ErrorNote, Skeleton } from "../../../components/ui";
 import { dateTime, humanize } from "../../../lib/format";
 import { useApi } from "../../../lib/use-api";
 
@@ -24,66 +26,100 @@ interface MessageRow {
 
 const STATUS_TONE = { SENT: "green", FAILED: "red", QUEUED: "gray" } as const;
 
+const CHANNELS = {
+  WHATSAPP: { icon: MessageCircle, label: "WhatsApp" },
+  SMS: { icon: Smartphone, label: "SMS" },
+  EMAIL: { icon: Mail, label: "Email" },
+} as const;
+
 function Messages() {
   const orderId = useSearchParams().get("orderId");
-  const { data, error } = useApi<MessageRow[]>(
-    `/messages?limit=100${orderId ? `&orderId=${orderId}` : ""}`,
+  const { data, error, loading } = useApi<MessageRow[]>(
+    `/messages?limit=100${orderId ? `&orderId=${encodeURIComponent(orderId)}` : ""}`,
   );
   return (
     <>
       <PageHeader
         title="Messages"
+        back={orderId ? { href: `/orders/${orderId}`, label: "Back to the order" } : undefined}
         subtitle={
           <>
-            Verification messages and reminders sent to customers
-            {orderId ? " for one order. " : ". "}
-            With the development <code>log</code> provider nothing leaves the system; the links here
-            work.
-            {orderId && (
-              <>
-                {" "}
-                <Link href="/messages" className="underline">
-                  Show all
-                </Link>
-              </>
-            )}
+            {orderId ? "What this customer was sent." : "The last 100 messages sent to customers."}{" "}
+            Messages sent via “log” were only recorded, never delivered: that is the development
+            provider. Their links work.
           </>
+        }
+        actions={
+          orderId && (
+            <Link href="/messages" className={buttonClass("secondary")}>
+              Show all messages
+            </Link>
+          )
         }
       />
       <ErrorNote>{error}</ErrorNote>
-      <div className="flex flex-col gap-3">
-        {data?.length === 0 && (
-          <Card>
-            <Empty>No messages yet.</Empty>
-          </Card>
-        )}
-        {data?.map((m) => (
-          <Card key={m.id}>
-            <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-              <Link
-                href={`/orders/${m.orderId}`}
-                className="font-medium text-emerald-800 hover:underline"
-              >
-                {m.order.orderNumber ?? m.order.externalId}
-              </Link>
-              <Badge>{humanize(m.channel)}</Badge>
-              <Badge>{humanize(m.purpose)}</Badge>
-              <Badge tone={STATUS_TONE[m.status as keyof typeof STATUS_TONE] ?? "gray"}>
-                {humanize(m.status)} · {m.provider}
-              </Badge>
-              <span className="text-xs text-slate-500">
-                to {m.recipient} · {dateTime(m.createdAt)}
-              </span>
+      <Card flush>
+        {!data ? (
+          loading && (
+            <div role="status" aria-label="Loading messages" className="flex flex-col gap-3 p-5">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-28" />
+              ))}
             </div>
-            {m.subject && <p className="text-sm font-medium">{m.subject}</p>}
-            <p className="whitespace-pre-wrap break-words text-sm text-slate-700">
-              {linkify(m.body)}
-            </p>
-            {m.error && <p className="mt-2 text-xs text-red-700">{m.error}</p>}
-          </Card>
-        ))}
-      </div>
+          )
+        ) : data.length === 0 ? (
+          <Empty icon={MessageSquareText} title="No messages yet">
+            Customers are messaged when one of your rules asks them to confirm an order or fix an
+            address.
+          </Empty>
+        ) : (
+          <ul className="divide-y divide-line">
+            {data.map((m) => (
+              <Message key={m.id} m={m} />
+            ))}
+          </ul>
+        )}
+      </Card>
     </>
+  );
+}
+
+function Message({ m }: { m: MessageRow }) {
+  const channel = CHANNELS[m.channel as keyof typeof CHANNELS] ?? {
+    icon: MessageSquareText,
+    label: humanize(m.channel),
+  };
+  const Icon = channel.icon;
+  return (
+    <li className="grid gap-x-6 gap-y-3 p-5 text-sm md:grid-cols-[15rem_minmax(0,1fr)]">
+      <div className="flex gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-ink">
+          <Icon className="size-[18px]" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <Link href={`/orders/${m.orderId}`} className="font-medium hover:underline">
+            {m.order.orderNumber ?? m.order.externalId}
+          </Link>
+          <p className="truncate text-[13px] text-ink-3" title={m.recipient}>
+            {channel.label} to {m.recipient}
+          </p>
+          <p className="text-[13px] text-ink-3">{dateTime(m.createdAt)}</p>
+          <p className="mt-2 flex flex-wrap gap-1.5">
+            <Badge>{humanize(m.purpose)}</Badge>
+            <Badge tone={STATUS_TONE[m.status as keyof typeof STATUS_TONE] ?? "gray"}>
+              {humanize(m.status)} via {m.provider}
+            </Badge>
+          </p>
+        </div>
+      </div>
+      <div className="max-w-xl justify-self-start rounded-2xl rounded-tl-md bg-inset px-4 py-3">
+        {m.subject && <p className="mb-1 font-semibold">{m.subject}</p>}
+        <p className="whitespace-pre-wrap break-words leading-relaxed text-ink-2">
+          {linkify(m.body)}
+        </p>
+        {m.error && <p className="mt-2 text-[13px] text-bad-ink">{m.error}</p>}
+      </div>
+    </li>
   );
 }
 
@@ -95,7 +131,7 @@ function linkify(text: string) {
         href={part}
         target="_blank"
         rel="noreferrer"
-        className="text-emerald-800 underline"
+        className="break-all text-brand-ink underline"
       >
         {part}
       </a>

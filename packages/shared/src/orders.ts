@@ -139,6 +139,8 @@ export interface PublicVerificationView {
   addressIssues: { code: string; message: string; suggestion: string }[];
   /** Discount for paying online instead of COD, if offered. */
   prepaidDiscountPaise: number | null;
+  /** What the customer paid online here, after any discount; null until then. */
+  paidPaise: number | null;
   expiresAt: string;
 }
 

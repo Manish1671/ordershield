@@ -26,6 +26,7 @@ const view = {
   status: "OPEN",
   requiresAddressFix: false,
   prepaidDiscountPaise: null,
+  paidPaise: null,
   address: { line1: "ghar", city: "Pune", state: "Maharashtra", pincode: "411001" },
 };
 const run = (id: string, api: ReturnType<typeof fakeApi>) =>

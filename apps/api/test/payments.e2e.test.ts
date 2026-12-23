@@ -92,7 +92,7 @@ describe("COD -> prepaid payments (mock provider)", () => {
       .post(`${base}/mock`)
       .send({ providerOrderId: intent.providerOrderId, outcome: "success" })
       .expect(200);
-    expect(res.body.status).toBe("PAID");
+    expect(res.body).toMatchObject({ status: "PAID", paidPaise: 190_000 });
 
     const order = await prisma.order.findUniqueOrThrow({
       where: { id: orderId },

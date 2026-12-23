@@ -1,1 +1,213 @@
 @import "tailwindcss";
+
+/*
+ * Design tokens. Pages use the semantic names below (surface, ink, brand, low/medium/high), never
+ * raw palette colours, so light and dark mode are defined once, here.
+ *
+ * Green, amber and red mean risk or outcome everywhere. The brand colour is therefore an ink blue:
+ * it never competes with the data.
+ */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --inset: #f6f7fb;
+  --track: #e6eaf2;
+  --raised: #ffffff;
+  --line: #e1e6ef;
+  --line-strong: #c6cfdf;
+  --ink: #121a2f;
+  --ink-2: #414b63;
+  --ink-3: #5d667d;
+
+  --brand: #2b4acb;
+  --brand-hover: #223bab;
+  --brand-ink: #2440b3;
+  --brand-soft: #e8edfd;
+
+  --good-ink: #0b6b5f;
+  --good-soft: #dff3ef;
+  --warn-ink: #7d4e00;
+  --warn-soft: #fdf0d3;
+  --bad-ink: #a92a1d;
+  --bad-soft: #fce6e3;
+  --bad: #b83224;
+
+  /* Risk bands in charts. Checked for colour-blind separation as a set, per mode. */
+  --low: #2a9d8f;
+  --medium: #eda212;
+  --high: #cf3a2b;
+  --unscored: #aab4c6;
+
+  /* Heatmap: one hue, light to dark, in five steps. */
+  --heat-1: #e3e9fb;
+  --heat-2: #bccaf5;
+  --heat-3: #8fa5ec;
+  --heat-4: #4664d6;
+  --heat-5: #1d3596;
+  --heat-ink-low: #121a2f;
+  --heat-ink-high: #ffffff;
+
+  --shadow-card: 0 1px 2px rgb(18 26 47 / 0.05);
+  --shadow-pop: 0 12px 32px -8px rgb(18 26 47 / 0.22), 0 2px 6px rgb(18 26 47 / 0.08);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d1222;
+  --surface: #141a2b;
+  --inset: #1b2236;
+  --track: #1f2740;
+  --raised: #3a4668;
+  --line: #262f47;
+  --line-strong: #3f4b6b;
+  --ink: #eef1f9;
+  --ink-2: #bcc5da;
+  --ink-3: #8f9ab5;
+
+  --brand: #4a68e8;
+  --brand-hover: #3f5cda;
+  --brand-ink: #a6b9ff;
+  --brand-soft: #1f2a52;
+
+  --good-ink: #74d6c5;
+  --good-soft: #12332f;
+  --warn-ink: #f0c069;
+  --warn-soft: #3a2c0e;
+  --bad-ink: #ff9f95;
+  --bad-soft: #431c1a;
+  --bad: #c43c2f;
+
+  --low: #179a86;
+  --medium: #cf9012;
+  --high: #d9483d;
+  --unscored: #66728f;
+
+  --heat-1: #1e2747;
+  --heat-2: #2a3a78;
+  --heat-3: #3a52b0;
+  --heat-4: #7c95f5;
+  --heat-5: #c3cfff;
+  --heat-ink-low: #ffffff;
+  --heat-ink-high: #0d1222;
+
+  --shadow-card: none;
+  --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+[data-theme-switching] * {
+  transition: none !important;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-inset: var(--inset);
+  --color-track: var(--track);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-good-ink: var(--good-ink);
+  --color-good-soft: var(--good-soft);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad-ink: var(--bad-ink);
+  --color-bad-soft: var(--bad-soft);
+  --color-bad: var(--bad);
+  --color-low: var(--low);
+  --color-medium: var(--medium);
+  --color-high: var(--high);
+  --color-unscored: var(--unscored);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  /* Anek Latin (Ek Type, Mumbai): headings, big numbers, and the shipping-label details. */
+  --font-display: "Anek Latin Variable", "Instrument Sans Variable", ui-sans-serif, sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand-ink);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--brand);
+    color: #fff;
+  }
+  dialog {
+    margin: auto;
+    color: inherit;
+  }
+  dialog::backdrop {
+    background: rgb(9 13 28 / 0.5);
+  }
+}
+
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* The narrow cut used on shipping labels: addresses, order numbers, PIN digits. */
+@utility label-type {
+  font-family: var(--font-display);
+  font-stretch: 82%;
+  font-weight: 550;
+}
+
+/* Native selects with one arrow in every browser. */
+@utility select-chevron {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237b86a1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+}
+
+@utility hatched {
+  background-image: repeating-linear-gradient(45deg, var(--inset) 0 4px, var(--track) 4px 8px);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@utility rise-in {
+  animation: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

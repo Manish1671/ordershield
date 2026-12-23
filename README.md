@@ -13,6 +13,11 @@ online first.
 | ------------------------------------------------------ | ----------------------------------------------------------------------- |
 | ![Order page with risk reasons](docs/images/order.jpg) | ![Mobile page asking for a full address](docs/images/customer-page.jpg) |
 
+The home page lets anyone change an order and watch its score. It uses the real rules engine and points
+recorded from the risk service:
+
+![Home page with a live risk score demo](docs/images/landing.jpg)
+
 > All data shown is **synthetic**, created by the included simulator. OrderShield has not run on a real
 > store yet.
 
@@ -88,7 +93,7 @@ For Grafana on <http://localhost:3001>, add `--profile monitoring` to `docker co
 | ----------------- | ---------------------------------------------------- |
 | `apps/api`        | REST API: auth, webhooks, rules, payments, analytics |
 | `apps/worker`     | Scoring pipeline, customer messages, reminders       |
-| `apps/web`        | Merchant dashboard and customer page                 |
+| `apps/web`        | Home page, merchant dashboard and customer page      |
 | `apps/simulator`  | Synthetic orders, customers, courier and load test   |
 | `services/risk`   | Python risk scoring, address checks, model training  |
 | `packages/db`     | Prisma schema, migrations and tenant scoping         |
