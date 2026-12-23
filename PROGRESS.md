@@ -2,6 +2,18 @@
 
 ## Done
 
+### Living street and the customer's front door (2026-12-23)
+
+- **Overview:** the courier reacts to real orders. A new order (checked every 8 seconds) brings them
+  in with a parcel and a note saying whose it is; an approval sends them off; a cancellation returns
+  the parcel to the shop. Orders that arrive during a trip wait for the next one
+  (`lib/street-trips.ts`, tested).
+- **Deciding on the overview:** held parcels have Approve and Cancel under them, and are stamped
+  before they leave the row. Cancelling still asks first.
+- **Customer page:** it opens on the customer's own front door, with their house number on the plate
+  ("?" when the address needs fixing). The door opens and the parcel is stamped when they confirm.
+- With reduced motion switched on, each trip jumps to its end; the note and the stamps still show.
+
 ### Frontend, new visual direction (2026-12-23)
 
 - **Why:** the earlier passes improved the content, but the frame was still a standard admin template

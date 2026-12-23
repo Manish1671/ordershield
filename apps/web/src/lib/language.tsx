@@ -60,7 +60,7 @@ export function LanguageSwitch() {
         }
         window.dispatchEvent(new Event(EVENT));
       }}
-      className="h-10 shrink-0 rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-medium hover:bg-inset"
+      className="h-10 shrink-0 rounded-full border border-line-strong bg-surface px-3.5 text-sm font-medium hover:bg-inset"
     >
       {other === "hi" ? "हिन्दी" : "English"}
     </button>

@@ -2,21 +2,24 @@
 
 import type {
   AnalyticsOverview,
+  OrderListItem,
   OrderListResponse,
   PincodeHeatmap as Heatmap,
 } from "@ordershield/shared";
 import { ArrowRight, Map, Store } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { BarList, DailyChart, Sparkline, TableToggle } from "../../../components/charts";
+import { ConfirmDialog } from "../../../components/confirm-dialog";
 import { FlowChart } from "../../../components/flow-chart";
 import { usePageTitle } from "../../../components/page-header";
-import { Parcel } from "../../../components/parcel";
+import { Parcel, Stamp } from "../../../components/parcel";
 import { ParcelLabel } from "../../../components/parcel-label";
 import { RiskMap } from "../../../components/risk-map";
-import { Scene, Street } from "../../../components/street";
+import { type CourierTrip, Scene, Street } from "../../../components/street";
 import { Tween } from "../../../components/tween";
 import {
+  Button,
   buttonClass,
   Empty,
   ErrorNote,
@@ -25,7 +28,11 @@ import {
   Skeleton,
 } from "../../../components/ui";
 import { count, percent, rupees } from "../../../lib/format";
+import { orderName } from "../../../lib/order-detail";
+import { useCanEdit } from "../../../lib/session";
 import { useApi } from "../../../lib/use-api";
+import { useReview } from "../../../lib/use-review";
+import { useStreet } from "../../../lib/use-street";
 
 const RANGES = [7, 30, 90].map((d) => ({ value: d, label: `${d} days` }));
 
@@ -35,13 +42,30 @@ export default function OverviewPage() {
   const overview = useApi<AnalyticsOverview>(`/analytics/overview?days=${days}`, { every: 30_000 });
   const heatmap = useApi<Heatmap>(`/analytics/pincodes?days=${days}`);
   const held = useApi<OrderListResponse>("/orders?status=ON_HOLD&limit=5", { every: 15_000 });
+  const newest = useApi<OrderListResponse>("/orders?limit=20", { every: 8_000 });
+  const street = useStreet(newest.data?.items);
   const o = overview.data;
   const waiting = held.data?.items ?? [];
 
   return (
     <>
-      <Opening held={o?.statuses.ON_HOLD} days={days} onDays={setDays} />
-      {waiting.length > 0 && <Doorstep orders={waiting} />}
+      <Opening
+        held={o?.statuses.ON_HOLD}
+        days={days}
+        onDays={setDays}
+        trip={street.trip}
+        arrived={street.arrived}
+      />
+      {waiting.length > 0 && (
+        <Doorstep
+          orders={waiting}
+          onDecided={street.decided}
+          onChange={() => {
+            held.reload();
+            overview.reload();
+          }}
+        />
+      )}
       <div className="mt-10 empty:hidden">
         <ErrorNote>{overview.error}</ErrorNote>
       </div>
@@ -61,7 +85,7 @@ export default function OverviewPage() {
           the simulator to try it with synthetic orders.
         </Empty>
       ) : (
-        <div className={`bleed transition-opacity ${overview.loading ? "opacity-60" : ""}`}>
+        <div className={`bleed transition-opacity ${o.range.days === days ? "" : "opacity-60"}`}>
           <KeyNumbers o={o} />
           <EveryOrder o={o} />
           <section className="column py-20 lg:py-28">
@@ -94,17 +118,20 @@ function Opening(props: {
   held: number | undefined;
   days: number;
   onDays: (days: number) => void;
+  trip: CourierTrip | null;
+  arrived: OrderListItem[] | null;
 }) {
   const { held } = props;
   return (
     <Scene
       kite
-      className="bleed [--ground:6.5rem]"
+      className="bleed [--ground:6.5rem] [--street:19rem] lg:[--street:min(35rem,39vw)]"
       scene={
         <Street
           block="home"
           courier
-          className="absolute bottom-(--foot) right-0 h-[19rem] max-w-none max-sm:-right-16 lg:h-[min(35rem,39vw)]"
+          trip={props.trip}
+          className={`absolute bottom-(--foot) right-0 h-(--street) max-w-none max-sm:-right-16 ${held === 0 ? "[--loaded:0]" : ""}`}
         />
       }
     >
@@ -130,14 +157,56 @@ function Opening(props: {
           <Segmented label="Period" value={props.days} options={RANGES} onChange={props.onDays} />
         </div>
       </div>
+      <div role="status">{props.arrived && <Arrival orders={props.arrived} />}</div>
     </Scene>
+  );
+}
+
+/** The courier's note about what they just brought. */
+function Arrival({ orders }: { orders: OrderListItem[] }) {
+  const [order] = orders;
+  if (!order) return null;
+  const one = orders.length === 1;
+  return (
+    <Link
+      href={one ? `/orders/${order.id}` : "/orders"}
+      className="rise-in absolute bottom-[calc(var(--foot)+var(--street)*0.31)] left-5 z-10 max-w-72 rounded-2xl rounded-bl-sm bg-surface px-4 py-3 shadow-pop [animation-delay:2.6s] hover:underline sm:left-[calc(100%-var(--street)*1.5)]"
+    >
+      <span className="block text-[13px] text-ink-3">{one ? "New order" : "New orders"}</span>
+      <span className="block font-semibold leading-snug">
+        {one
+          ? `${order.customer.name ?? "No name"}, ${order.city}`
+          : `${count(orders.length)} just came in`}
+      </span>
+      {one && (
+        <span className="block text-sm text-ink-2">
+          {rupees(order.amountPaise)}{" "}
+          {order.paymentMethod === "COD" ? "cash on delivery" : "prepaid"}
+        </span>
+      )}
+    </Link>
   );
 }
 
 const TURNS = [-20, 16, -12, 22, -17];
 
 /** Held orders as the parcels they are: not shipped until someone decides. */
-function Doorstep({ orders }: { orders: OrderListResponse["items"] }) {
+function Doorstep(props: {
+  orders: OrderListItem[];
+  onDecided: (decision: "APPROVE" | "CANCEL") => void;
+  onChange: () => void;
+}) {
+  const canEdit = useCanEdit();
+  const [cancelling, setCancelling] = useState<OrderListItem | null>(null);
+  /** Decisions made here, so a parcel is stamped before it leaves the row. */
+  const [decided, setDecided] = useState<Record<string, "APPROVE" | "CANCEL">>({});
+  const refresh = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const review = useReview((decision, id) => {
+    setDecided((d) => ({ ...d, [id]: decision }));
+    props.onDecided(decision);
+    clearTimeout(refresh.current);
+    refresh.current = setTimeout(props.onChange, 1400);
+  });
   return (
     <section className="relative z-10 -mt-16 rounded-[2rem] bg-surface p-6 shadow-pop sm:p-8">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
@@ -150,12 +219,15 @@ function Doorstep({ orders }: { orders: OrderListResponse["items"] }) {
           <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       </div>
+      <div className="mt-3 empty:hidden">
+        <ErrorNote>{review.error}</ErrorNote>
+      </div>
       <ul className="-mx-6 mt-2 flex snap-x scroll-px-6 gap-4 overflow-x-auto px-6 pb-2 pt-6 sm:-mx-8 sm:px-8 lg:grid lg:grid-cols-5 lg:overflow-visible">
-        {orders.map((order, i) => (
+        {props.orders.map((order, i) => (
           <li key={order.id} className="group relative w-44 shrink-0 snap-start lg:w-auto">
             <div className="grid h-36 place-items-center transition-transform duration-300 [--parcel:158] group-hover:-translate-y-2">
               <Parcel turn={TURNS[i % TURNS.length]!}>
-                <div className="w-[90%]">
+                <div className="relative w-[90%]">
                   <ParcelLabel
                     onBox
                     name={order.customer.name ?? "No name"}
@@ -164,6 +236,14 @@ function Doorstep({ orders }: { orders: OrderListResponse["items"] }) {
                     payment={order.paymentMethod}
                     amount={rupees(order.amountPaise)}
                   />
+                  {decided[order.id] && (
+                    <Stamp
+                      tone={decided[order.id] === "APPROVE" ? "green" : "red"}
+                      className="bottom-[18%] left-[12%] text-5xl!"
+                    >
+                      {decided[order.id] === "APPROVE" ? "Approved" : "Cancelled"}
+                    </Stamp>
+                  )}
                 </div>
               </Parcel>
             </div>
@@ -179,9 +259,40 @@ function Doorstep({ orders }: { orders: OrderListResponse["items"] }) {
               </p>
               <RiskBadge risk={order.risk} />
             </div>
+            {canEdit && (
+              <div className="relative z-10 mt-4 flex justify-center gap-2">
+                <Button
+                  size="sm"
+                  disabled={review.busy || order.id in decided}
+                  aria-label={`Approve ${orderName(order)}`}
+                  onClick={() => void review.decide(order, "APPROVE")}
+                >
+                  Approve
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={review.busy || order.id in decided}
+                  aria-label={`Cancel ${orderName(order)}`}
+                  onClick={() => setCancelling(order)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            )}
           </li>
         ))}
       </ul>
+      {cancelling && (
+        <ConfirmDialog
+          title={`Cancel ${orderName(cancelling)}?`}
+          confirmLabel="Cancel order"
+          onConfirm={() => void review.decide(cancelling, "CANCEL")}
+          onClose={() => setCancelling(null)}
+        >
+          It will not be shipped. This cannot be undone.
+        </ConfirmDialog>
+      )}
     </section>
   );
 }

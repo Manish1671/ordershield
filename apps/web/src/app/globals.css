@@ -287,12 +287,123 @@
 /* The courier rides up to the first house and stops. */
 @keyframes ride {
   from {
-    transform: translateX(-900px);
+    transform: translateX(calc(-1 * max(900px, 100vw)));
   }
 }
 
 @utility ride-in {
   animation: ride 2.6s cubic-bezier(0.15, 0.7, 0.25, 1) backwards;
+}
+
+/* A new order: the courier drops what they carry, rides off, and is back with the new parcel. */
+@keyframes trip-arrive {
+  0%,
+  12% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6);
+  }
+  40% {
+    transform: translateX(1200px);
+    animation-timing-function: step-end;
+  }
+  40.1% {
+    transform: translateX(calc(-1 * max(900px, 100vw)));
+    animation-timing-function: cubic-bezier(0.15, 0.7, 0.25, 1);
+  }
+}
+
+@utility trip-arrive {
+  animation: trip-arrive 4s;
+}
+
+/* An approval: off with the parcel, then back for the next one. */
+@keyframes trip-approve {
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6);
+  }
+  38% {
+    transform: translateX(1200px);
+    animation-timing-function: step-end;
+  }
+  42% {
+    transform: translateX(calc(-1 * max(900px, 100vw)));
+    animation-timing-function: cubic-bezier(0.15, 0.7, 0.25, 1);
+  }
+}
+
+@utility trip-approve {
+  animation: trip-approve 3.8s;
+}
+
+/* The parcel on the scooter; --loaded is 0 when nothing is left to carry. */
+@utility cargo {
+  opacity: var(--loaded, 1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes cargo-arrive {
+  10% {
+    opacity: 0;
+    transform: translate(-20px, 60px) scale(0.6);
+  }
+  40% {
+    opacity: 0;
+    transform: none;
+  }
+  40.1%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility cargo-arrive {
+  animation: cargo-arrive 4s forwards;
+}
+
+@keyframes cargo-approve {
+  0%,
+  38% {
+    opacity: 1;
+  }
+  38.1% {
+    opacity: var(--loaded, 1);
+  }
+}
+
+@utility cargo-approve {
+  animation: cargo-approve 3.8s;
+}
+
+/* A cancellation: the parcel hops back into the shop, and the next one takes its place. */
+@keyframes cargo-cancel {
+  0% {
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  35% {
+    opacity: 1;
+    transform: translate(140px, -70px) scale(0.8);
+    animation-timing-function: ease-in;
+  }
+  62% {
+    opacity: 1;
+    transform: translate(285px, 40px) scale(0.45);
+  }
+  68% {
+    opacity: 0;
+    transform: translate(285px, 40px) scale(0.4);
+  }
+  68.1% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+@utility cargo-cancel {
+  animation: cargo-cancel 1.5s;
 }
 
 @keyframes rise {

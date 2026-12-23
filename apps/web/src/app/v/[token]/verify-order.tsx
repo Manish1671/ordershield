@@ -14,12 +14,13 @@ import {
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { LogoMark } from "../../../components/logo";
-import { Parcel, Stamp } from "../../../components/parcel";
-import { ParcelLabel } from "../../../components/parcel-label";
+import { FrontDoor } from "../../../components/front-door";
+import { Scene } from "../../../components/street";
 import { Button, ErrorNote, Field, inputClass, PinCode, Skeleton } from "../../../components/ui";
 import { apiFetch } from "../../../lib/api";
 import type { CustomerText } from "../../../lib/customer-text";
 import { rupees } from "../../../lib/format";
+import { houseNumber } from "../../../lib/house-number";
 import { LanguageProvider, LanguageSwitch, useText } from "../../../lib/language";
 import { PayOnline } from "./pay-online";
 
@@ -65,8 +66,6 @@ function Verify({ token }: { token: string }) {
   const [view, setView] = useState<PublicVerificationView | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const error = problemText(problem, t);
-  /** True once this visit answered the order, so the finish is played, not just shown. */
-  const [answered, setAnswered] = useState(false);
   const [mode, setMode] = useState<Mode>("view");
   const [busy, setBusy] = useState(false);
   const [addressSaved, setAddressSaved] = useState(false);
@@ -74,10 +73,7 @@ function Verify({ token }: { token: string }) {
   const handle = useCallback(async (res: Response) => {
     if (res.ok) {
       const next = (await res.json()) as PublicVerificationView;
-      setView((before) => {
-        if (before?.status === "OPEN" && next.status !== "OPEN") setAnswered(true);
-        return next;
-      });
+      setView(next);
       setMode(next.status === "OPEN" && next.requiresAddressFix ? "edit" : "view");
       setProblem(null);
       return;
@@ -144,8 +140,8 @@ function Verify({ token }: { token: string }) {
 
   if (view.status !== "OPEN") {
     return (
-      <Shell brand={view.brandName}>
-        <Done view={view} play={answered} />
+      <Shell view={view}>
+        <Done view={view} />
         <OrderSummary view={view} />
       </Shell>
     );
@@ -153,7 +149,7 @@ function Verify({ token }: { token: string }) {
 
   if (mode === "edit") {
     return (
-      <Shell brand={view.brandName}>
+      <Shell view={view}>
         <Heading
           title={view.requiresAddressFix ? t.fixTitle : t.editTitle}
           text={
@@ -179,7 +175,7 @@ function Verify({ token }: { token: string }) {
 
   if (mode === "cancel") {
     return (
-      <Shell brand={view.brandName}>
+      <Shell view={view}>
         <Heading title={t.cancelTitle} text={t.cancelText(view.orderNumber, view.amountPaise)} />
         <ErrorNote>{error}</ErrorNote>
         <CancelForm
@@ -194,7 +190,7 @@ function Verify({ token }: { token: string }) {
   const offer = view.prepaidDiscountPaise;
   const cod = view.paymentMethod === "COD";
   return (
-    <Shell brand={view.brandName}>
+    <Shell view={view}>
       <Heading
         title={addressSaved ? t.savedTitle : t.checkTitle}
         text={addressSaved ? t.savedText : t.checkText}
@@ -231,21 +227,61 @@ function Verify({ token }: { token: string }) {
   );
 }
 
-function Shell({ brand, children }: { brand?: string; children: ReactNode }) {
+/** The customer's front door, with everything they need to read or answer below it. */
+function Shell({ view, children }: { view?: PublicVerificationView; children: ReactNode }) {
   const t = useText();
+  const brand = view?.brandName;
+  const answered = view !== undefined && view.status !== "OPEN";
+  // The answer is given at the bottom of the page, and the door opens at the top.
+  useEffect(() => {
+    if (!answered) return;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
+  }, [answered]);
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 overflow-x-clip px-5 pb-6 pt-5">
-      <div className="flex min-h-10 items-center justify-between gap-4 border-b border-line pb-4">
-        <p className="display min-w-0 text-lg leading-tight">{brand}</p>
-        <LanguageSwitch />
-      </div>
-      {children}
-      <p className="mt-auto flex items-center justify-center gap-1.5 pt-6 text-[13px] text-ink-3">
-        <LogoMark className="size-4" />
-        {t.checkedBy(brand)}
-      </p>
-    </main>
+    <div className="flex min-h-dvh flex-col">
+      <Scene
+        className="[--ground:2.25rem] [--skyline:9rem] [--sun-x:82%]"
+        scene={<FrontDoor {...doorstep(view, t)} />}
+      >
+        <div className="mx-auto flex h-[20.5rem] max-w-md items-start justify-between gap-4 px-5 pt-4 sm:h-[23.5rem]">
+          <p className="display min-w-0 text-xl leading-tight">{brand}</p>
+          <LanguageSwitch />
+        </div>
+      </Scene>
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-5 pb-6 pt-7">
+        {children}
+        <p className="mt-auto flex items-center justify-center gap-1.5 pt-6 text-[13px] text-ink-3">
+          <LogoMark className="size-4" />
+          {t.checkedBy(brand)}
+        </p>
+      </main>
+    </div>
   );
+}
+
+/** What the scene shows for an order: a parcel while one is coming, an open door once confirmed. */
+function doorstep(view: PublicVerificationView | undefined, t: CustomerText) {
+  if (!view) return { open: false, number: null, parcel: null };
+  const a = view.address;
+  const stamp = t.stamp[view.status];
+  const coming = view.status !== "CANCELLED" && view.status !== "EXPIRED";
+  return {
+    open: stamp !== undefined,
+    number: view.status === "OPEN" && view.requiresAddressFix ? "?" : houseNumber(a.line1),
+    parcel: coming
+      ? {
+          name: a.name ?? "",
+          lines: [a.line1, [a.line2, a.city].filter(Boolean).join(", ")],
+          pin: a.pincode,
+          payment: view.paymentMethod,
+          amount: rupees(view.paidPaise ?? view.amountPaise),
+        }
+      : null,
+    stamp: stamp
+      ? { text: stamp, tone: view.status === "PAID" ? ("blue" as const) : ("green" as const) }
+      : undefined,
+  };
 }
 
 function Heading({ title, text }: { title: string; text: string }) {
@@ -307,47 +343,14 @@ function outcomeOf(
   }
 }
 
-/** The answer, on the customer's own parcel: it turns to face them and is stamped. */
-function Done({ view, play }: { view: PublicVerificationView; play: boolean }) {
+function Done({ view }: { view: PublicVerificationView }) {
   const t = useText();
   const { icon: Icon, tone, title, text } = outcomeOf(view, t);
-  const stamp = t.stamp[view.status];
-  // Starts turned away and swings round, but only when it was answered just now.
-  const [turn, setTurn] = useState(play ? -58 : -20);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setTurn(-20));
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  const a = view.address;
-  const cod = view.paymentMethod === "COD";
   return (
-    <section role="status" className="flex flex-col items-start">
-      {stamp ? (
-        <div className="grid w-full place-items-center pb-14 pt-10 [--parcel:270]">
-          <Parcel turn={turn}>
-            <div className="relative w-[88%]">
-              <ParcelLabel
-                onBox
-                name={a.name ?? ""}
-                lines={[a.line1, [a.line2, a.city].filter(Boolean).join(", ")]}
-                pin={a.pincode}
-                payment={cod ? "COD" : "PREPAID"}
-                amount={rupees(view.paidPaise ?? view.amountPaise)}
-              />
-              <Stamp
-                tone={view.status === "PAID" ? "blue" : "green"}
-                className="bottom-[4%] right-[5%]"
-              >
-                {stamp}
-              </Stamp>
-            </div>
-          </Parcel>
-        </div>
-      ) : (
-        <span className={`rise-in my-4 grid size-14 place-items-center rounded-2xl ${tone}`}>
-          <Icon className="size-7" aria-hidden="true" />
-        </span>
-      )}
+    <section role="status" className="rise-in flex items-start gap-4">
+      <span className={`grid size-12 shrink-0 place-items-center rounded-full ${tone}`}>
+        <Icon className="size-6" aria-hidden="true" />
+      </span>
       <Heading title={title} text={text} />
     </section>
   );

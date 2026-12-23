@@ -6,7 +6,7 @@ import type { CSSProperties, ReactNode } from "react";
  */
 
 /** The foot of the houses, in drawing units. */
-const BASE = 540;
+export const BASE = 540;
 
 const PAINT = {
   turmeric: "#f3bb55",
@@ -19,7 +19,7 @@ const PAINT = {
 };
 type Paint = keyof typeof PAINT;
 
-interface House {
+export interface House {
   w: number;
   h: number;
   paint: Paint;
@@ -212,12 +212,12 @@ const BLOCKS = {
 export type Block = keyof typeof BLOCKS;
 
 /** A paint as it looks at this time of day. */
-const paint = (hex: string, extra = 0): CSSProperties => ({
+export const paint = (hex: string, extra = 0): CSSProperties => ({
   fill: `color-mix(in oklab, color-mix(in oklab, ${hex}, #1b1f52 ${extra}%), var(--dusk) var(--dusk-amount))`,
 });
-const TRIM = paint("#fffaf0");
+export const TRIM = paint("#fffaf0");
 
-function Window({
+export function Window({
   x,
   y,
   w,
@@ -282,7 +282,7 @@ function Window({
   );
 }
 
-function Roof({ house, x, top }: { house: House; x: number; top: number }) {
+export function Roof({ house, x, top }: { house: House; x: number; top: number }) {
   const { w, roof } = house;
   const wall = paint(PAINT[house.paint], 10);
   const mid = x + w / 2;
@@ -400,19 +400,31 @@ function Shop({ house, x }: { house: House; x: number }) {
   );
 }
 
-function Door({ house, x }: { house: House; x: number }) {
-  const cx = x + house.w / 2;
+/** A double door with its steps, plants and marigolds. `open` swings both leaves back. */
+export function Door({ cx, open = false }: { cx: number; open?: boolean }) {
+  const leaf = (side: 1 | -1) => (
+    <g
+      className={`transition-transform duration-[1100ms] ease-[cubic-bezier(0.3,0.7,0.2,1)] [transform-box:fill-box] ${side < 0 ? "origin-left" : "origin-right"}`}
+      style={{ transform: open ? `scaleX(0.24) skewY(${side * -5}deg)` : "none" }}
+    >
+      <path
+        d={`M${cx} ${BASE - 10}H${cx + side * 27}V${BASE - 75}A27 27 0 0 ${side < 0 ? 1 : 0} ${cx} ${BASE - 102}Z`}
+        style={paint("#2f6b66")}
+      />
+      <path
+        d={`M${cx + side} ${BASE - 102}v92M${cx} ${BASE - 72}h${side * 27}`}
+        style={{ stroke: paint("#2f6b66", 40).fill }}
+        strokeWidth={2}
+      />
+      <circle cx={cx + side * 6} cy={BASE - 46} r={2.5} style={paint("#f3bb55")} />
+    </g>
+  );
   return (
     <>
       <path d={`M${cx - 35} ${BASE - 10}v-66a35 35 0 0 1 70 0v66Z`} style={TRIM} />
-      <path d={`M${cx - 27} ${BASE - 10}v-65a27 27 0 0 1 54 0v65Z`} style={paint("#2f6b66")} />
-      <path
-        d={`M${cx} ${BASE - 102}v92M${cx - 27} ${BASE - 72}h54`}
-        style={{ stroke: paint("#2f6b66", 40).fill }}
-        strokeWidth={2.5}
-      />
-      <circle cx={cx - 6} cy={BASE - 46} r={2.5} style={paint("#f3bb55")} />
-      <circle cx={cx + 6} cy={BASE - 46} r={2.5} style={paint("#f3bb55")} />
+      <path d={`M${cx - 27} ${BASE - 10}v-65a27 27 0 0 1 54 0v65Z`} fill="#ffd78a" />
+      {leaf(-1)}
+      {leaf(1)}
       {/* A toran of marigolds and mango leaves over the door. */}
       {Array.from({ length: 9 }, (_, i) => {
         const t = i / 8;
@@ -513,12 +525,12 @@ function HouseDrawing({ house, x, seed }: { house: House; x: number; seed: numbe
         );
       })}
       <Roof house={house} x={x} top={top} />
-      {house.ground === "shop" ? <Shop house={house} x={x} /> : <Door house={house} x={x} />}
+      {house.ground === "shop" ? <Shop house={house} x={x} /> : <Door cx={x + house.w / 2} />}
     </g>
   );
 }
 
-function Tree({ x, size = 1 }: { x: number; size?: number }) {
+export function Tree({ x, size = 1 }: { x: number; size?: number }) {
   const leaf = (cx: number, cy: number, r: number, shade: number) => (
     <circle cx={cx} cy={cy} r={r} style={paint("#5aa56a", shade)} />
   );
@@ -540,8 +552,21 @@ function Tree({ x, size = 1 }: { x: number; size?: number }) {
   );
 }
 
-/** The courier, who rides in once when the page opens. */
-function Courier() {
+/** What the courier is doing: `id` changes with every trip, so each one plays from its start. */
+export interface CourierTrip {
+  id: number;
+  kind: "arrive" | "approve" | "cancel";
+}
+
+const TRIPS = {
+  arrive: { rider: "trip-arrive", cargo: "cargo-arrive" },
+  approve: { rider: "trip-approve", cargo: "cargo-approve" },
+  cancel: { rider: "", cargo: "cargo-cancel" },
+};
+
+/** The courier, who rides in when the page opens and then makes the trips they are given. */
+function Courier({ trip }: { trip?: CourierTrip | null }) {
+  const plays = trip ? TRIPS[trip.kind] : { rider: "ride-in", cargo: "" };
   const wheel = (x: number) => (
     <>
       <circle cx={x} cy={0} r={19} fill="#1a1f3d" />
@@ -550,7 +575,7 @@ function Courier() {
     </>
   );
   return (
-    <g className="ride-in">
+    <g key={trip?.id ?? 0} className={plays.rider}>
       <g transform={`translate(28 ${BASE + 6})`}>
         <ellipse cx={62} cy={21} rx={94} ry={5} fill="#0d1230" opacity={0.22} />
         <path d="M98 -26L124 0" stroke="#7c86a6" strokeWidth={7} strokeLinecap="round" />
@@ -571,12 +596,14 @@ function Courier() {
         />
         <circle cx={107} cy={-66} r={7} fill="#ffe39a" />
         {/* The parcel on the back. */}
-        <path d="M-58 -112H2V-56H-58Z" fill="#cda06c" />
-        <path d="M-58 -112L-50 -122H10L2 -112Z" fill="#dfb884" />
-        <path d="M2 -112L10 -122V-66L2 -56Z" fill="#a87a48" />
-        <path d="M-35 -112H-21V-56H-35Z" fill="#2b4acb" opacity={0.85} />
-        <rect x={-54} y={-82} width={24} height={17} rx={1.5} fill="#fff" />
-        <path d="M-50 -77h15M-50 -72h10" stroke="#121a2f" strokeWidth={2} />
+        <g className={`cargo ${plays.cargo}`}>
+          <path d="M-58 -112H2V-56H-58Z" fill="#cda06c" />
+          <path d="M-58 -112L-50 -122H10L2 -112Z" fill="#dfb884" />
+          <path d="M2 -112L10 -122V-66L2 -56Z" fill="#a87a48" />
+          <path d="M-35 -112H-21V-56H-35Z" fill="#2b4acb" opacity={0.85} />
+          <rect x={-54} y={-82} width={24} height={17} rx={1.5} fill="#fff" />
+          <path d="M-50 -77h15M-50 -72h10" stroke="#121a2f" strokeWidth={2} />
+        </g>
         {/* Rider: leg, body, arm, head and helmet. */}
         <path
           d="M24 -58L62 -50L64 -16"
@@ -610,10 +637,12 @@ function Courier() {
 export function Street({
   block,
   courier = false,
+  trip,
   className = "",
 }: {
   block: Block;
   courier?: boolean;
+  trip?: CourierTrip | null;
   className?: string;
 }) {
   const houses: House[] = BLOCKS[block];
@@ -638,7 +667,12 @@ export function Street({
         ({ house, x }, i) =>
           house.tree && <Tree key={i} x={i ? x + house.w - 6 : x - 26} size={i ? 0.95 : 1.1} />,
       )}
-      {courier && <Courier />}
+      {courier && (
+        // On phones the first house starts off screen, so the courier stops further along.
+        <g className={trip === undefined ? "" : "max-sm:translate-x-[190px]"}>
+          <Courier trip={trip} />
+        </g>
+      )}
     </svg>
   );
 }
