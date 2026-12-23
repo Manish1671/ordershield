@@ -70,6 +70,7 @@ function Messages() {
     <>
       <PageHeader
         title="Messages"
+        block="homes"
         subtitle="What customers were asked, as they see it on their phone, and what they answered."
         actions={
           <Segmented label="Show" value={show} options={SHOW} onChange={(v) => setShow(v)} />
@@ -112,7 +113,7 @@ function Messages() {
               </ul>
             )}
           </Card>
-          <div className={`lg:sticky lg:top-20 ${orderId ? "" : "hidden lg:block"}`}>
+          <div className={`lg:sticky lg:top-24 ${orderId ? "" : "hidden lg:block"}`}>
             {orderId && (
               <button
                 type="button"

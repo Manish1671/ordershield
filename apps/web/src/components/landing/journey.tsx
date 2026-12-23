@@ -198,7 +198,7 @@ function Scene({ stop }: { stop: number }) {
 function Note({ className, children }: { className: string; children: ReactNode }) {
   return (
     <div
-      className={`rise-in absolute z-20 rounded-2xl border border-line bg-surface p-4 shadow-pop ${className}`}
+      className={`rise-in absolute z-20 rounded-[1.75rem] border border-line bg-surface p-4 shadow-pop ${className}`}
     >
       {children}
     </div>

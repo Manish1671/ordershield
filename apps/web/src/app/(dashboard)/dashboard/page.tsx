@@ -5,17 +5,19 @@ import type {
   OrderListResponse,
   PincodeHeatmap as Heatmap,
 } from "@ordershield/shared";
-import { ArrowRight, CheckCircle2, Map, Store } from "lucide-react";
+import { ArrowRight, Map, Store } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { BarList, DailyChart, Sparkline, TableToggle } from "../../../components/charts";
 import { FlowChart } from "../../../components/flow-chart";
-import { PageHeader } from "../../../components/page-header";
+import { usePageTitle } from "../../../components/page-header";
+import { Parcel } from "../../../components/parcel";
+import { ParcelLabel } from "../../../components/parcel-label";
 import { RiskMap } from "../../../components/risk-map";
+import { Scene, Street } from "../../../components/street";
 import { Tween } from "../../../components/tween";
 import {
   buttonClass,
-  Card,
   Empty,
   ErrorNote,
   RiskBadge,
@@ -28,49 +30,44 @@ import { useApi } from "../../../lib/use-api";
 const RANGES = [7, 30, 90].map((d) => ({ value: d, label: `${d} days` }));
 
 export default function OverviewPage() {
+  usePageTitle("Overview");
   const [days, setDays] = useState(30);
   const overview = useApi<AnalyticsOverview>(`/analytics/overview?days=${days}`, { every: 30_000 });
   const heatmap = useApi<Heatmap>(`/analytics/pincodes?days=${days}`);
+  const held = useApi<OrderListResponse>("/orders?status=ON_HOLD&limit=5", { every: 15_000 });
   const o = overview.data;
+  const waiting = held.data?.items ?? [];
 
   return (
     <>
-      <PageHeader
-        title="Overview"
-        subtitle="Counted from the orders stored for your brand. Demo brands hold synthetic orders."
-        actions={<Segmented label="Period" value={days} options={RANGES} onChange={setDays} />}
-      />
-      <ErrorNote>{overview.error}</ErrorNote>
+      <Opening held={o?.statuses.ON_HOLD} days={days} onDays={setDays} />
+      {waiting.length > 0 && <Doorstep orders={waiting} />}
+      <div className="mt-10 empty:hidden">
+        <ErrorNote>{overview.error}</ErrorNote>
+      </div>
       {!o ? (
         overview.loading && <OverviewSkeleton />
       ) : o.orders.total === 0 ? (
-        <Card>
-          <Empty
-            icon={Store}
-            title={`No orders in the last ${days} days`}
-            action={
-              <Link href="/integrations" className={buttonClass()}>
-                Connect a store
-              </Link>
-            }
-          >
-            Orders appear here as soon as a connected store sends its first webhook. You can also
-            run the simulator to try it with synthetic orders.
-          </Empty>
-        </Card>
-      ) : (
-        <div
-          className={`flex flex-col gap-5 transition-opacity ${overview.loading ? "opacity-60" : ""}`}
+        <Empty
+          icon={Store}
+          title={`No orders in the last ${days} days`}
+          action={
+            <Link href="/integrations" className={buttonClass()}>
+              Connect a store
+            </Link>
+          }
         >
+          Orders appear here as soon as a connected store sends its first webhook. You can also run
+          the simulator to try it with synthetic orders.
+        </Empty>
+      ) : (
+        <div className={`bleed transition-opacity ${overview.loading ? "opacity-60" : ""}`}>
           <KeyNumbers o={o} />
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-            <EveryOrder o={o} />
-            <WaitingForYou total={o.statuses.ON_HOLD} />
-          </div>
-          <Card
-            title="Where risk comes from"
-            description="Orders in this period, by delivery address"
-          >
+          <EveryOrder o={o} />
+          <section className="column py-20 lg:py-28">
+            <Heading title="Where risk comes from">
+              Orders in this period, by delivery address. Pick a state to see its PIN regions.
+            </Heading>
             {heatmap.data && heatmap.data.regions.length > 0 ? (
               <RiskMap regions={heatmap.data.regions} />
             ) : heatmap.loading ? (
@@ -79,32 +76,127 @@ export default function OverviewPage() {
               <Empty icon={Map} title="No regions yet" />
             )}
             <ErrorNote>{heatmap.error}</ErrorNote>
-          </Card>
+          </section>
           <Savings o={o} />
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            <OrdersPerDay o={o} />
-            <div className="flex flex-col gap-5">
-              <Card
-                title="Customer replies"
-                description={`${count(o.verification.sent)} customers asked`}
-              >
-                <BarList
-                  total={o.verification.sent}
-                  items={[
-                    { label: "Confirmed", value: o.verification.confirmed },
-                    { label: "Fixed their address", value: o.verification.addressUpdated },
-                    { label: "Cancelled", value: o.verification.cancelled },
-                    { label: "No reply in time", value: o.verification.expired },
-                    { label: "Still waiting", value: o.verification.open },
-                  ]}
-                />
-              </Card>
-              <Prepaid o={o} />
-            </div>
-          </div>
+          <OrdersPerDay o={o} />
+          <section className="column grid gap-5 pt-20 lg:grid-cols-2 lg:pt-28">
+            <Replies o={o} />
+            <Prepaid o={o} />
+          </section>
         </div>
       )}
     </>
+  );
+}
+
+/** The street, and the one thing that needs a person today. */
+function Opening(props: {
+  held: number | undefined;
+  days: number;
+  onDays: (days: number) => void;
+}) {
+  const { held } = props;
+  return (
+    <Scene
+      kite
+      className="bleed [--ground:6.5rem]"
+      scene={
+        <Street
+          block="home"
+          courier
+          className="absolute bottom-(--foot) right-0 h-[19rem] max-w-none max-sm:-right-16 lg:h-[min(35rem,39vw)]"
+        />
+      }
+    >
+      <div className="column flex min-h-[52rem] flex-col pb-[26rem] pt-32 lg:min-h-[48rem] lg:justify-center lg:pb-52 lg:pt-20">
+        <h1 className="display max-w-[11ch] text-[clamp(3.2rem,6.2vw,5.6rem)] leading-[0.94]">
+          {held === undefined
+            ? "Today on your doorstep"
+            : held === 0
+              ? "Nothing is waiting for you."
+              : `${count(held)} ${held === 1 ? "order waits" : "orders wait"} for your decision.`}
+        </h1>
+        <p className="mt-5 max-w-[34ch] text-lg leading-relaxed text-ink-2">
+          Counted from the last {props.days} days of orders stored for your brand. Demo brands hold
+          synthetic orders.
+        </p>
+        <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-4">
+          <Link
+            href={held ? "/orders?status=ON_HOLD" : "/orders"}
+            className={buttonClass("primary", "lg")}
+          >
+            {held ? "Review them" : "See all orders"}
+          </Link>
+          <Segmented label="Period" value={props.days} options={RANGES} onChange={props.onDays} />
+        </div>
+      </div>
+    </Scene>
+  );
+}
+
+const TURNS = [-20, 16, -12, 22, -17];
+
+/** Held orders as the parcels they are: not shipped until someone decides. */
+function Doorstep({ orders }: { orders: OrderListResponse["items"] }) {
+  return (
+    <section className="relative z-10 -mt-16 rounded-[2rem] bg-surface p-6 shadow-pop sm:p-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <h2 className="display text-3xl leading-tight">Held at the door</h2>
+        <Link
+          href="/orders?status=ON_HOLD"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-ink hover:underline"
+        >
+          See all orders on hold
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      </div>
+      <ul className="-mx-6 mt-2 flex snap-x scroll-px-6 gap-4 overflow-x-auto px-6 pb-2 pt-6 sm:-mx-8 sm:px-8 lg:grid lg:grid-cols-5 lg:overflow-visible">
+        {orders.map((order, i) => (
+          <li key={order.id} className="group relative w-44 shrink-0 snap-start lg:w-auto">
+            <div className="grid h-36 place-items-center transition-transform duration-300 [--parcel:158] group-hover:-translate-y-2">
+              <Parcel turn={TURNS[i % TURNS.length]!}>
+                <div className="w-[90%]">
+                  <ParcelLabel
+                    onBox
+                    name={order.customer.name ?? "No name"}
+                    lines={[order.city]}
+                    pin={order.pincode}
+                    payment={order.paymentMethod}
+                    amount={rupees(order.amountPaise)}
+                  />
+                </div>
+              </Parcel>
+            </div>
+            <div className="mt-3 text-center">
+              <Link
+                href={`/orders/${order.id}`}
+                className="font-semibold after:absolute after:inset-0"
+              >
+                {order.orderNumber ?? order.externalId}
+              </Link>
+              <p className="mb-2 text-sm text-ink-3">
+                {rupees(order.amountPaise)}, {order.city}
+              </p>
+              <RiskBadge risk={order.risk} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Heading(props: { title: string; children?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="mb-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+      <div>
+        <h2 className="display text-4xl leading-none sm:text-5xl lg:text-6xl">{props.title}</h2>
+        {props.children && (
+          <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-ink-2">{props.children}</p>
+        )}
+      </div>
+      {props.actions}
+    </div>
   );
 }
 
@@ -112,13 +204,17 @@ export default function OverviewPage() {
 function EveryOrder({ o }: { o: AnalyticsOverview }) {
   const [table, setTable] = useState(false);
   return (
-    <Card
-      title="Where every order went"
-      description="From its score to the customer's door"
-      actions={<TableToggle table={table} onChange={setTable} />}
-    >
-      <FlowChart routes={o.flow} table={table} />
-    </Card>
+    <section className="bg-sky-block py-20 lg:py-28">
+      <div className="column">
+        <Heading
+          title="Where every order went"
+          actions={<TableToggle table={table} onChange={setTable} />}
+        >
+          From its score to the customer’s door.
+        </Heading>
+        <FlowChart routes={o.flow} table={table} />
+      </div>
+    </section>
   );
 }
 
@@ -127,7 +223,7 @@ function KeyNumbers({ o }: { o: AnalyticsOverview }) {
   return (
     <section
       aria-label="Key numbers"
-      className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-card xl:grid-cols-4"
+      className="column grid grid-cols-2 gap-x-6 gap-y-12 py-20 lg:grid-cols-4 lg:gap-x-12 lg:py-28"
     >
       <KeyNumber
         label="Orders"
@@ -170,12 +266,12 @@ function Share({ value, digits = 0 }: { value: number | null; digits?: number })
 
 function KeyNumber(props: { label: string; value: ReactNode; note: string; trend: ReactNode }) {
   return (
-    <div className="flex flex-col bg-surface p-4 sm:p-5">
-      <p className="text-sm text-ink-2">{props.label}</p>
-      <p className="display mt-1 text-[2rem] leading-none tabular-nums sm:text-[2.5rem]">
+    <div className="flex min-w-0 flex-col">
+      <p className="font-medium text-ink-2">{props.label}</p>
+      <p className="display mt-2 text-[clamp(3rem,6vw,5.5rem)] leading-[0.85] tabular-nums">
         {props.value}
       </p>
-      <p className="mb-4 mt-1.5 text-[13px] leading-snug text-ink-3">{props.note}</p>
+      <p className="mb-5 mt-3 text-sm leading-snug text-ink-3">{props.note}</p>
       <div className="mt-auto flex h-7 items-end">{props.trend}</div>
     </div>
   );
@@ -195,83 +291,67 @@ function Meter({ value, color }: { value: number | null; color: string }) {
 function OrdersPerDay({ o }: { o: AnalyticsOverview }) {
   const [table, setTable] = useState(false);
   return (
-    <Card title="Orders per day" actions={<TableToggle table={table} onChange={setTable} />}>
-      <DailyChart points={o.daily} table={table} />
-    </Card>
+    <section className="bg-lilac-block py-20 lg:py-28">
+      <div className="column">
+        <Heading title="Day by day" actions={<TableToggle table={table} onChange={setTable} />}>
+          Orders per day, by risk.
+        </Heading>
+        <DailyChart points={o.daily} table={table} />
+      </div>
+    </section>
   );
 }
 
-/** Orders on hold: the only ones that need a person. */
-function WaitingForYou({ total }: { total: number }) {
-  const { data, loading } = useApi<OrderListResponse>("/orders?status=ON_HOLD&limit=6", {
-    every: 15_000,
-  });
-  const items = data?.items ?? [];
+/** A coloured panel for one short story. */
+function Panel(props: { title: string; note: string; className: string; children: ReactNode }) {
   return (
-    <Card
-      flush
-      title="Waiting for your decision"
-      description={total > 0 ? `${count(total)} on hold in this period` : undefined}
-      className="flex flex-col"
+    <section className={`rounded-[2rem] p-7 sm:p-10 ${props.className}`}>
+      <h2 className="display text-4xl leading-none">{props.title}</h2>
+      <p className="mb-8 mt-3 text-ink-2">{props.note}</p>
+      {props.children}
+    </section>
+  );
+}
+
+function Replies({ o }: { o: AnalyticsOverview }) {
+  const v = o.verification;
+  return (
+    <Panel
+      title="What customers said"
+      note={`${count(v.sent)} customers asked`}
+      className="bg-mint-block"
     >
-      {loading && !data ? (
-        <div className="flex flex-col gap-3 px-5 pb-5">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-11" />
-          ))}
-        </div>
-      ) : items.length === 0 ? (
-        <Empty icon={CheckCircle2} title="Nothing on hold">
-          Orders your rules hold for review show up here.
-        </Empty>
-      ) : (
-        <>
-          <ul className="divide-y divide-line border-t border-line">
-            {items.map((item) => (
-              <li key={item.id}>
-                <Link
-                  href={`/orders/${item.id}`}
-                  className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm hover:bg-inset"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">
-                      {item.orderNumber ?? item.externalId}
-                    </span>
-                    <span className="block truncate text-[13px] text-ink-3">
-                      {rupees(item.amountPaise)}, {item.city}
-                    </span>
-                  </span>
-                  <RiskBadge risk={item.risk} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <Link
-            href="/orders?status=ON_HOLD"
-            className="mt-auto flex items-center gap-1.5 border-t border-line px-5 py-3 text-sm font-medium text-brand-ink hover:bg-inset"
-          >
-            See all orders on hold
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </>
-      )}
-    </Card>
+      <BarList
+        total={v.sent}
+        items={[
+          { label: "Confirmed", value: v.confirmed },
+          { label: "Fixed their address", value: v.addressUpdated },
+          { label: "Cancelled", value: v.cancelled },
+          { label: "No reply in time", value: v.expired },
+          { label: "Still waiting", value: v.open },
+        ]}
+      />
+    </Panel>
   );
 }
 
 function Prepaid({ o }: { o: AnalyticsOverview }) {
   const { offered, converted, conversionRate, collectedPaise, discountPaise } = o.prepaid;
   return (
-    <Card title="COD to prepaid" description="Discounts offered for paying online">
+    <Panel
+      title="From cash to prepaid"
+      note="Discounts offered for paying online"
+      className="bg-marigold-block"
+    >
       <p className="flex items-baseline gap-2">
-        <span className="display text-4xl leading-none tabular-nums">
+        <span className="display text-7xl leading-[0.85] tabular-nums">
           {percent(conversionRate)}
         </span>
-        <span className="text-sm text-ink-3">
+        <span className="text-sm text-ink-2">
           {count(converted)} of {count(offered)} offers paid
         </span>
       </p>
-      <dl className="mt-5 divide-y divide-line border-t border-line text-sm">
+      <dl className="mt-5 divide-y divide-ink/15 border-t border-ink/15 text-sm">
         <div className="flex justify-between py-2.5">
           <dt className="text-ink-2">Collected before shipping</dt>
           <dd className="font-medium tabular-nums">{rupees(collectedPaise)}</dd>
@@ -281,51 +361,53 @@ function Prepaid({ o }: { o: AnalyticsOverview }) {
           <dd className="font-medium tabular-nums">{rupees(discountPaise)}</dd>
         </div>
       </dl>
-    </Card>
+    </Panel>
   );
 }
 
 function Savings({ o }: { o: AnalyticsOverview }) {
   const { estimatedPaise, riskyCancelledBeforeShip: cancelled, rtoCostRupees, formula } = o.savings;
   return (
-    <section className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-2xl bg-[#1d2f8c] px-6 py-5 text-white">
-      <div>
-        <p className="text-sm text-white/80">Return shipping avoided (estimate)</p>
-        <p className="display mt-1 text-4xl leading-none tabular-nums">
-          {estimatedPaise === null ? "Not set up yet" : rupees(estimatedPaise)}
-        </p>
-      </div>
-      {estimatedPaise === null ? (
-        <>
-          <p className="max-w-[52ch] flex-1 text-sm leading-relaxed text-white/85">
-            {cancelled} risky COD orders were cancelled before shipping. Add what one return costs
-            you to see the estimate. OrderShield never assumes a figure.
+    <section className="column pb-20 lg:pb-28">
+      <div className="grid overflow-hidden rounded-[2rem] bg-[#1c2768] text-white lg:grid-cols-2">
+        <div className="flex flex-col items-start justify-center p-8 sm:p-12">
+          <h2 className="font-medium text-white/85">Return shipping avoided (estimate)</h2>
+          <p className="display mt-3 text-6xl leading-none tabular-nums lg:text-7xl">
+            {estimatedPaise === null ? "Not set up yet" : rupees(estimatedPaise)}
+          </p>
+          <p className="mt-5 max-w-[46ch] leading-relaxed text-white/85">
+            {estimatedPaise === null
+              ? `${cancelled} risky COD orders were cancelled before shipping. Add what one return costs you to see the estimate. OrderShield never assumes a figure.`
+              : `${cancelled} × ₹${rtoCostRupees}. ${formula}. An estimate: some of these orders might have been delivered.`}
           </p>
           <Link
             href="/settings"
-            className="inline-flex h-10 items-center rounded-lg bg-white px-4 text-sm font-medium text-[#1d2f8c] hover:bg-white/90"
+            className="mt-7 inline-flex h-12 items-center rounded-full bg-[#ffcf66] px-6 font-medium text-[#141c46] transition-colors hover:bg-[#ffdb8a]"
           >
-            Add your cost
+            {estimatedPaise === null ? "Add your cost" : "Change your cost"}
           </Link>
-        </>
-      ) : (
-        <p className="max-w-[60ch] text-sm leading-relaxed text-white/85">
-          {cancelled} × ₹{rtoCostRupees}. {formula}. An estimate: some of these orders might have
-          been delivered.
-        </p>
-      )}
+        </div>
+        <Scene
+          className="min-h-72 text-ink lg:min-h-[27rem]"
+          scene={
+            <Street block="homes" className="absolute bottom-(--foot) right-0 h-[82%] max-w-none" />
+          }
+        />
+      </div>
     </section>
   );
 }
 
 function OverviewSkeleton() {
   return (
-    <div role="status" aria-label="Loading overview" className="flex flex-col gap-5">
-      <Skeleton className="h-40 rounded-2xl" />
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <Skeleton className="h-96 rounded-2xl" />
-        <Skeleton className="h-96 rounded-2xl" />
-      </div>
+    <div
+      role="status"
+      aria-label="Loading overview"
+      className="mt-20 grid grid-cols-2 gap-8 lg:grid-cols-4"
+    >
+      {[0, 1, 2, 3].map((i) => (
+        <Skeleton key={i} className="h-44 rounded-[1.75rem]" />
+      ))}
     </div>
   );
 }

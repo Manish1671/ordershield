@@ -3,9 +3,10 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect } from "react";
+import { type Block, Scene, Street } from "./street";
 
 /** Names the browser tab after a dashboard page: these pages load their data in the browser. */
-function usePageTitle(title: string | undefined) {
+export function usePageTitle(title: string | undefined) {
   useEffect(() => {
     if (!title) return;
     const before = document.title;
@@ -23,28 +24,36 @@ export function PageHeader(props: {
   back?: { href: string; label: string };
   /** Browser tab title, when `title` is not plain text. */
   tabTitle?: string;
+  /** Which stretch of the street the page opens onto. */
+  block?: Block;
 }) {
   usePageTitle(props.tabTitle ?? (typeof props.title === "string" ? props.title : undefined));
   return (
-    <header className="mb-6">
-      {props.back && (
-        <Link
-          href={props.back.href}
-          className="mb-3 inline-flex items-center gap-1.5 text-sm text-ink-3 hover:text-ink"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          {props.back.label}
-        </Link>
-      )}
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0">
-          <h1 className="display text-[2rem] leading-tight">{props.title}</h1>
-          {props.subtitle && (
-            <p className="mt-1 max-w-[68ch] text-sm leading-relaxed text-ink-3">{props.subtitle}</p>
-          )}
-        </div>
-        {props.actions}
-      </div>
-    </header>
+    <Scene
+      className="bleed mb-10 [--skyline:6.5rem]"
+      scene={
+        <Street
+          block={props.block ?? "homes"}
+          className="absolute bottom-(--foot) right-0 hidden h-[80%] md:block"
+        />
+      }
+    >
+      <header className="column flex min-h-72 flex-col justify-end pb-20 pt-28 lg:min-h-84">
+        {props.back && (
+          <Link
+            href={props.back.href}
+            className="mb-2 inline-flex items-center gap-1.5 self-start text-sm font-medium text-ink-2 hover:text-ink"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            {props.back.label}
+          </Link>
+        )}
+        <h1 className="display text-5xl leading-none lg:text-6xl">{props.title}</h1>
+        {props.subtitle && (
+          <p className="mt-3 max-w-[46ch] leading-relaxed text-ink-2">{props.subtitle}</p>
+        )}
+        {props.actions && <div className="mt-5">{props.actions}</div>}
+      </header>
+    </Scene>
   );
 }

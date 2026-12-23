@@ -18,7 +18,11 @@ recorded from the risk service:
 
 ![Home page with a live risk score demo](docs/images/landing.jpg)
 
-Further down, one parcel is followed from checkout to the door as you scroll:
+The whole app turns to night in dark mode:
+
+![Overview in dark mode](docs/images/overview-dark.jpg)
+
+On the home page, one parcel is followed from checkout to the door as you scroll:
 
 ![A parcel being scored, with its reasons](docs/images/journey.jpg)
 

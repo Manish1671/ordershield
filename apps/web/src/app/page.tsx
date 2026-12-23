@@ -7,63 +7,79 @@ import { SampleChart } from "../components/landing/sample-chart";
 import { ScoreDemo } from "../components/landing/score-demo";
 import { Logo } from "../components/logo";
 import { ThemeToggle } from "../components/theme-toggle";
+import { Scene, Street } from "../components/street";
 import { Badge, buttonClass } from "../components/ui";
 import { describeAction, describeCondition } from "../lib/rule-text";
 import { webhookExample } from "../lib/webhook-example";
 
-const wrap = "mx-auto w-full max-w-[1200px] px-5 sm:px-8";
-const onInk =
-  "inline-flex h-12 items-center gap-2 rounded-xl px-5 font-medium transition-colors active:translate-y-px";
+const wrap = "column";
+const heading = "display text-4xl leading-none sm:text-5xl lg:text-6xl";
 
 export default function HomePage() {
   return (
     <>
-      <div className="bg-[#1d2f8c] text-white selection:bg-white selection:text-[#1d2f8c]">
-        <header className={`${wrap} flex h-20 items-center gap-2`}>
-          <Logo inverse />
-          <span className="ml-auto" />
-          <ThemeToggle className="text-white/85 hover:bg-white/10" />
-          <Link
-            href="/login"
-            className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10"
-          >
-            Sign in
-          </Link>
+      <Scene
+        kite
+        className="[--ground:7rem]"
+        scene={
+          <Street
+            block="home"
+            courier
+            className="absolute bottom-(--foot) right-0 h-[19rem] max-w-none max-sm:-right-16 lg:h-[min(36rem,39vw)]"
+          />
+        }
+      >
+        <header className={`${wrap} flex h-18 items-center`}>
+          <Logo />
+          <span className="ml-auto flex items-center gap-1 rounded-full bg-surface p-1 shadow-card">
+            <ThemeToggle />
+            <Link
+              href="/login"
+              className="rounded-full px-4 py-2 text-sm font-medium hover:bg-track"
+            >
+              Sign in
+            </Link>
+          </span>
         </header>
         <div
-          className={`${wrap} grid grid-cols-[minmax(0,1fr)] items-center gap-x-14 gap-y-12 pb-20 pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:pb-28 lg:pt-10`}
+          className={`${wrap} flex min-h-[50rem] flex-col pb-[27rem] pt-14 lg:min-h-[44rem] lg:justify-center lg:pb-64 lg:pt-4`}
         >
-          <div>
-            <h1 className="display text-[clamp(2.9rem,6.4vw,5.1rem)] leading-[0.95] [font-stretch:92%]">
-              Stop shipping orders that come straight back.
-            </h1>
-            <p className="mt-6 max-w-[50ch] text-lg leading-relaxed text-white/85">
-              With cash on delivery, a customer can refuse at the door and you pay shipping both
-              ways. OrderShield scores each order, checks the doubtful ones with the customer, and
-              lets the rest ship.
-            </p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <Link href="/signup" className={`${onInk} bg-white text-[#1d2f8c] hover:bg-white/90`}>
-                Create an account
-              </Link>
-              <a href="#route" className={`${onInk} border border-white/40 hover:bg-white/10`}>
-                Follow an order
-                <ArrowDown className="size-4" aria-hidden="true" />
-              </a>
-            </div>
-          </div>
-          <div>
-            <p className="mb-3 text-sm text-white/85">Change this order and watch its score:</p>
-            <ScoreDemo />
-            <p className="mt-3 text-[13px] leading-snug text-white/75">
-              These are the points the product uses. It also checks the phone, name, PIN code
-              history and time of day.
-            </p>
+          <h1 className="display max-w-[12ch] text-wrap! text-[clamp(3.1rem,5.5vw,5.4rem)] leading-[0.92]">
+            Stop shipping orders that come straight back.
+          </h1>
+          <p className="mt-6 max-w-[36ch] text-lg leading-relaxed text-ink-2">
+            Customers can refuse cash on delivery at the door, and you pay shipping both ways.
+            OrderShield checks the doubtful orders first.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Link href="/signup" className={buttonClass("primary", "lg")}>
+              Create an account
+            </Link>
+            <a
+              href="#route"
+              className="inline-flex items-center gap-1.5 font-medium underline decoration-ink/30 underline-offset-8 hover:decoration-ink"
+            >
+              Follow an order
+              <ArrowDown className="size-4" aria-hidden="true" />
+            </a>
           </div>
         </div>
-      </div>
+      </Scene>
 
       <main>
+        <section
+          className={`${wrap} relative z-10 -mt-16 rounded-[2rem] bg-surface p-6 shadow-pop sm:p-10`}
+        >
+          <h2 className="display text-3xl leading-tight sm:text-4xl">
+            Change this order and watch its score
+          </h2>
+          <p className="mb-8 mt-2 text-ink-3">
+            These are the points the product uses. It also checks the phone, name, PIN code history
+            and time of day.
+          </p>
+          <ScoreDemo />
+        </section>
+
         <section id="route" className={`${wrap} scroll-mt-4 pt-20 lg:pt-28`}>
           <h2 className="display max-w-[18ch] pb-8 text-4xl leading-[1.02] sm:text-6xl lg:pb-0">
             One parcel, from checkout to the door
@@ -71,39 +87,41 @@ export default function HomePage() {
           <Journey />
         </section>
 
-        <section className={`${wrap} py-20 lg:py-28`}>
-          <h2 className="display text-4xl leading-[1.02] sm:text-5xl">Rules you can read aloud</h2>
-          <p className="mt-5 max-w-[60ch] text-lg leading-relaxed text-ink-2">
-            You decide what happens to a risky order. Every brand starts with these four rules.
-            Change them with a form, and try them on a past order before you rely on them.
-          </p>
-          <ol className="mt-10 border-t border-line">
-            {DEFAULT_RULES.map((rule) => (
-              <li
-                key={rule.name}
-                className="grid gap-x-10 gap-y-3 border-b border-line py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
-              >
-                <p className="leading-relaxed">
-                  <span className="text-ink-3">When</span> {describeCondition(rule.conditions)}
-                </p>
-                <p className="flex flex-wrap items-start gap-1.5">
-                  {rule.actions.map((a) => (
-                    <Badge
-                      key={a.type}
-                      tone={a.type === "HOLD" || a.type === "FLAG" ? "amber" : "blue"}
-                    >
-                      {describeAction(a)}
-                    </Badge>
-                  ))}
-                </p>
-              </li>
-            ))}
-          </ol>
+        <section className="bg-marigold-block py-20 lg:py-28">
+          <div className={wrap}>
+            <h2 className={heading}>Rules you can read aloud</h2>
+            <p className="mt-5 max-w-[60ch] text-lg leading-relaxed text-ink-2">
+              You decide what happens to a risky order. Every brand starts with these four rules.
+              Change them with a form, and try them on a past order before you rely on them.
+            </p>
+            <ol className="mt-12 grid gap-4 lg:grid-cols-2">
+              {DEFAULT_RULES.map((rule) => (
+                <li
+                  key={rule.name}
+                  className="flex flex-col justify-between gap-6 rounded-[1.75rem] bg-surface p-7"
+                >
+                  <p className="display text-2xl leading-snug">
+                    <span className="text-ink-3">When</span> {describeCondition(rule.conditions)}
+                  </p>
+                  <p className="flex flex-wrap items-start gap-1.5">
+                    {rule.actions.map((a) => (
+                      <Badge
+                        key={a.type}
+                        tone={a.type === "HOLD" || a.type === "FLAG" ? "amber" : "blue"}
+                      >
+                        {describeAction(a)}
+                      </Badge>
+                    ))}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </div>
         </section>
 
-        <section className="border-y border-line bg-surface">
+        <section className="bg-sky-block">
           <div className={`${wrap} py-20 lg:py-28`}>
-            <h2 className="display max-w-[20ch] text-4xl leading-[1.02] sm:text-5xl">
+            <h2 className="display max-w-[16ch] text-4xl leading-none sm:text-5xl lg:text-6xl">
               See what is risky, and where it comes from
             </h2>
             <p className="mb-10 mt-5 max-w-[60ch] text-lg leading-relaxed text-ink-2">
@@ -118,9 +136,7 @@ export default function HomePage() {
           className={`${wrap} grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-10 py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:py-28`}
         >
           <div>
-            <h2 className="display text-4xl leading-[1.02] sm:text-5xl">
-              One signed request connects your store
-            </h2>
+            <h2 className={heading}>One signed request connects your store</h2>
             <ul className="mt-7 flex flex-col gap-4 text-ink-2">
               <Point title="Signed and timestamped">
                 Every order carries an HMAC signature. Old or altered requests are refused.
@@ -142,17 +158,27 @@ export default function HomePage() {
           </pre>
         </section>
 
-        <section className="bg-[#1d2f8c] text-white">
-          <div className={`${wrap} flex flex-wrap items-end justify-between gap-8 py-16 lg:py-20`}>
-            <h2 className="display max-w-[16ch] text-4xl leading-[1.02] sm:text-6xl">
+        <Scene
+          className="[--ground:3.5rem]"
+          scene={
+            <Street
+              block="market"
+              className="absolute bottom-(--foot) right-0 h-[17rem] max-w-none max-sm:-right-16 lg:h-[min(30rem,36vw)]"
+            />
+          }
+        >
+          <div
+            className={`${wrap} flex min-h-[38rem] flex-col items-start pb-80 pt-20 lg:min-h-[36rem] lg:justify-center lg:py-20`}
+          >
+            <h2 className="display max-w-[11ch] text-5xl leading-[0.95] lg:text-7xl">
               Check the next order before it ships
             </h2>
-            <Link href="/signup" className={`${onInk} bg-white text-[#1d2f8c] hover:bg-white/90`}>
+            <Link href="/signup" className={`${buttonClass("primary", "lg")} mt-8`}>
               Create an account
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
-        </section>
+        </Scene>
       </main>
 
       <footer

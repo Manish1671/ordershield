@@ -254,7 +254,7 @@ function OrdersTable() {
           {open && (
             <aside
               aria-label="Quick view"
-              className="rise-in sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl border border-line bg-surface shadow-card"
+              className="rise-in sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-[1.75rem] border border-line bg-surface shadow-card"
             >
               <OrderPanel id={open} onClose={() => setPicked(null)} onReviewed={onReviewed} />
             </aside>
@@ -263,7 +263,7 @@ function OrdersTable() {
             {items.map((o) => (
               <li
                 key={o.id}
-                className="relative rounded-2xl border border-line bg-surface p-4 text-sm"
+                className="relative rounded-[1.75rem] border border-line bg-surface p-4 text-sm"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -330,6 +330,7 @@ export default function OrdersPage() {
     <>
       <PageHeader
         title="Orders"
+        block="market"
         subtitle="Newest first. Pick one to see why it scored the way it did."
         actions={
           <span className="inline-flex items-center gap-2 text-[13px] text-ink-3">

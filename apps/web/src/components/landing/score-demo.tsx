@@ -32,16 +32,16 @@ export function ScoreDemo() {
   const steps = evaluation.actions.filter((a) => a.execute);
 
   return (
-    <div className="flex w-full flex-col gap-3">
-      <ParcelLabel
-        name="Asha Verma"
-        lines={ADDRESS_LINES[order.address]}
-        pin="800020"
-        payment={order.payment}
-        amount={rupees(order.rupees * 100)}
-      />
-      <div className="rounded-xl bg-surface p-5 text-ink shadow-pop">
-        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+    <div className="grid w-full grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="flex flex-col gap-6">
+        <ParcelLabel
+          name="Asha Verma"
+          lines={ADDRESS_LINES[order.address]}
+          pin="800020"
+          payment={order.payment}
+          amount={rupees(order.rupees * 100)}
+        />
+        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
           <Choice
             label="Payment"
             value={order.payment}
@@ -81,16 +81,18 @@ export function ScoreDemo() {
             onChange={(value) => set({ rupees: value })}
           />
         </div>
-        <div className="mt-5 grid gap-x-6 gap-y-4 border-t border-line pt-5 sm:grid-cols-[9rem_1fr]">
+      </div>
+      <div>
+        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-[10rem_1fr]">
           <div aria-live="polite">
-            <p className="display text-[4.5rem] leading-[0.8] tabular-nums">{score}</p>
+            <p className="display text-[7.5rem] leading-[0.8] tabular-nums">{score}</p>
             <p className="mt-3">
               <RiskBadge risk={{ score, band }} bandOnly />
             </p>
           </div>
-          <ul className="min-h-24 text-sm">
+          <ul className="min-h-32">
             {reasons.map((r) => (
-              <li key={r.code} className="flex justify-between gap-4 py-0.5">
+              <li key={r.code} className="flex justify-between gap-4 py-1">
                 <span className="text-ink-2">{r.message}</span>
                 <span className="font-medium tabular-nums">
                   {r.weight > 0 ? `+${r.weight}` : `−${-r.weight}`}
@@ -99,8 +101,8 @@ export function ScoreDemo() {
             ))}
           </ul>
         </div>
-        <div className="mt-4 min-h-[5.6rem] rounded-lg bg-inset px-4 py-3 text-sm">
-          <p className="font-semibold">{DECISION[evaluation.decision]}</p>
+        <div className="mt-6 min-h-[8.5rem] rounded-2xl bg-marigold-block px-6 py-5">
+          <p className="display mb-1 text-2xl">{DECISION[evaluation.decision]}</p>
           {steps.map((s) => (
             <p key={s.action.type} className="text-ink-2">
               {describeAction(s.action)}
@@ -121,15 +123,15 @@ function Choice<T extends string | number>(props: {
   return (
     <div role="group" aria-label={props.label}>
       <p className="mb-1.5 text-[13px] text-ink-3">{props.label}</p>
-      <div className="flex rounded-lg bg-track p-0.5">
+      <div className="flex rounded-full bg-track p-1">
         {props.options.map(([value, label]) => (
           <button
             key={value}
             type="button"
             aria-pressed={props.value === value}
             onClick={() => props.onChange(value)}
-            className={`h-9 flex-auto whitespace-nowrap rounded-md px-1.5 text-[13px] font-medium transition-colors ${
-              props.value === value ? "bg-raised text-ink shadow-card" : "text-ink-2 hover:text-ink"
+            className={`h-9 flex-auto whitespace-nowrap rounded-full px-1.5 text-[13px] font-medium transition-colors ${
+              props.value === value ? "bg-brand text-white" : "text-ink-2 hover:text-ink"
             }`}
           >
             {label}

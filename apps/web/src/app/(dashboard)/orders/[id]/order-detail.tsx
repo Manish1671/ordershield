@@ -48,18 +48,25 @@ const ACTION_TONE: Record<string, Tone> = {
   SKIPPED: "gray",
 };
 
+function OrderSkeleton() {
+  return (
+    <div role="status" aria-label="Loading order" className="flex flex-col gap-5">
+      <Skeleton className="h-28 rounded-[1.75rem]" />
+      <Skeleton className="h-96 rounded-[1.75rem]" />
+    </div>
+  );
+}
+
 export function OrderDetailView({ id }: { id: string }) {
   const { data: order, error, reload } = useApi<OrderDetail>(`/orders/${id}`, { every: 8_000 });
   const canEdit = useCanEdit();
 
   if (!order) {
-    if (error) return <ErrorNote>{error}</ErrorNote>;
     return (
-      <div role="status" aria-label="Loading order" className="flex flex-col gap-5">
-        <Skeleton className="h-16 w-80" />
-        <Skeleton className="h-28 rounded-2xl" />
-        <Skeleton className="h-96 rounded-2xl" />
-      </div>
+      <>
+        <PageHeader back={{ href: "/orders", label: "Orders" }} title="Order" block="market" />
+        {error ? <ErrorNote>{error}</ErrorNote> : <OrderSkeleton />}
+      </>
     );
   }
   const shippable =
@@ -69,6 +76,7 @@ export function OrderDetailView({ id }: { id: string }) {
     <>
       <PageHeader
         back={{ href: "/orders", label: "Orders" }}
+        block="market"
         tabTitle={orderName(order)}
         title={
           <span className="flex flex-wrap items-center gap-3">
@@ -119,7 +127,7 @@ function Journey({ order }: { order: OrderDetail }) {
     outcome: order.outcome,
   });
   return (
-    <ol className="grid rounded-2xl border border-line bg-surface p-5 shadow-card md:grid-cols-5">
+    <ol className="grid rounded-[1.75rem] border border-line bg-surface p-5 shadow-card md:grid-cols-5">
       {steps.map((step, i) => {
         const { dot, line, icon: Icon } = STEP[step.state];
         const last = i === steps.length - 1;

@@ -25,12 +25,12 @@ export function Card(props: {
   const heading = props.title || props.actions;
   return (
     <section
-      className={`min-w-0 rounded-2xl border border-line bg-surface shadow-card ${props.className ?? ""}`}
+      className={`min-w-0 rounded-[1.75rem] border border-line bg-surface shadow-card ${props.className ?? ""}`}
     >
       {heading && (
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pt-5">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-6 pt-6">
           <div className="min-w-0 flex-1 basis-48">
-            {props.title && <h2 className="font-semibold">{props.title}</h2>}
+            {props.title && <h2 className="display text-2xl leading-tight">{props.title}</h2>}
             {props.description && (
               <p className="mt-0.5 max-w-[68ch] text-sm text-ink-3">{props.description}</p>
             )}
@@ -38,7 +38,7 @@ export function Card(props: {
           {props.actions}
         </div>
       )}
-      <div className={props.flush ? (heading ? "pt-4" : "") : heading ? "p-5 pt-4" : "p-5"}>
+      <div className={props.flush ? (heading ? "pt-5" : "") : heading ? "p-6 pt-5" : "p-6"}>
         {props.children}
       </div>
     </section>
@@ -58,7 +58,7 @@ export function Badge(props: { tone?: Tone; icon?: LucideIcon; children: ReactNo
   const Icon = props.icon;
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ${TONES[props.tone ?? "gray"]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${TONES[props.tone ?? "gray"]}`}
     >
       {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
       {props.children}
@@ -144,9 +144,9 @@ export function buttonClass(variant: Variant = "primary", size: "sm" | "md" | "l
     ghost: "text-ink-2 hover:bg-track hover:text-ink",
   }[variant];
   const sizes = {
-    sm: "h-8 rounded-lg px-2.5 text-[13px]",
-    md: "h-10 rounded-lg px-3.5 text-sm",
-    lg: "h-12 rounded-xl px-5 text-base",
+    sm: "h-8 rounded-full px-3.5 text-[13px]",
+    md: "h-10 rounded-full px-5 text-sm",
+    lg: "h-13 rounded-full px-7 text-base",
   }[size];
   return `inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap font-medium transition-[background-color,border-color,transform] active:translate-y-px disabled:pointer-events-none disabled:opacity-50 ${styles} ${sizes}`;
 }
@@ -174,15 +174,19 @@ export function Segmented<T extends string | number>(props: {
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={props.label} className="inline-flex rounded-lg bg-track p-1">
+    <div
+      role="group"
+      aria-label={props.label}
+      className="inline-flex rounded-full bg-surface p-1 ring-1 ring-line"
+    >
       {props.options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={props.value === o.value}
           onClick={() => props.onChange(o.value)}
-          className={`h-8 whitespace-nowrap rounded-md px-3 text-[13px] font-medium transition-colors ${
-            props.value === o.value ? "bg-raised text-ink shadow-card" : "text-ink-2 hover:text-ink"
+          className={`h-8 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors ${
+            props.value === o.value ? "bg-brand text-white" : "text-ink-2 hover:text-ink"
           }`}
         >
           {o.label}
@@ -271,7 +275,7 @@ export function PinCode({ pin, size = "sm" }: { pin: string; size?: "sm" | "lg" 
 }
 
 export const inputClass =
-  "h-10 min-w-0 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-3 focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand/30 disabled:bg-inset disabled:text-ink-3";
+  "h-11 min-w-0 rounded-xl border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-3 focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand/30 disabled:bg-inset disabled:text-ink-3";
 
 export function Select({ className, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...rest} className={`${inputClass} select-chevron pr-9! ${className ?? ""}`} />;

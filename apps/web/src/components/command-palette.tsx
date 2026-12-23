@@ -146,7 +146,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       onClick={(e) => e.target === dialog.current && dialog.current.close()}
       aria-label="Search orders and pages"
-      className="palette-in mx-auto mb-auto mt-[min(12vh,7rem)] w-[min(38rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-pop"
+      className="palette-in mx-auto mb-auto mt-[min(12vh,7rem)] w-[min(38rem,calc(100vw-1.5rem))] overflow-hidden rounded-[1.75rem] border border-line bg-surface p-0 text-ink shadow-pop"
     >
       <div className="flex items-center gap-3 border-b border-line px-4">
         <Search className="size-5 shrink-0 text-ink-3" aria-hidden="true" />

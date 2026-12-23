@@ -18,7 +18,7 @@ export function ConfirmDialog(props: {
       ref={ref}
       onClose={props.onClose}
       aria-labelledby="confirm-title"
-      className="w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-6 text-ink shadow-pop"
+      className="w-[min(26rem,calc(100vw-2rem))] rounded-[1.75rem] border border-line bg-surface p-6 text-ink shadow-pop"
     >
       <h2 id="confirm-title" className="display text-xl">
         {props.title}

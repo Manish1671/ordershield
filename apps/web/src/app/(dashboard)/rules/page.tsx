@@ -47,6 +47,7 @@ export default function RulesPage() {
     <>
       <PageHeader
         title="Rules"
+        block="office"
         subtitle="Decide what happens after an order is scored. Rules run from the lowest number up, and a hold or cancel overrides messages to the customer."
         actions={
           canEdit && (

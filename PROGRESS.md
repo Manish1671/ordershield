@@ -2,6 +2,21 @@
 
 ## Done
 
+### Frontend, new visual direction (2026-12-23)
+
+- **Why:** the earlier passes improved the content, but the frame was still a standard admin template
+  (sidebar, row of number cards, boxes on grey).
+- **The street:** every page opens onto an Indian street drawn in code (`components/street.tsx`):
+  afternoon in light mode, night with lit windows in dark mode. Each part of the app has its own
+  stretch of it. A courier rides in once when the overview, home or sign-in page opens.
+- **Frame:** the sidebar became a top bar over the scene (still a drawer on small screens), with
+  search, theme and account in one pill.
+- **Overview:** the headline says how many orders need a decision; those orders are shown as labelled
+  parcels. Key numbers have no boxes, and each section is a full-width colour band.
+- **Home, sign-in and 404 pages** use the same scene. The scoring demo has its own panel on the home
+  page.
+- Band colours are decoration only. In the data, green, amber and red still mean risk or outcome.
+
 ### Frontend, second pass (2026-12-23)
 
 - **Home page:** one parcel, drawn with CSS 3D, is followed from checkout to the door while scrolling.
@@ -357,3 +372,4 @@ running at a low rate, record a short demo video.
 | 2026-12-23 | Concurrent 401s share one session refresh (in-flight promise + Web Lock)      | Refresh tokens are single use and reuse revokes the session, so tabs and parallel requests must not race.                |
 | 2026-12-23 | India shown as a tile map, not outlines                                       | Small states and union territories stay readable, and there is no boundary file to license.                              |
 | 2026-12-23 | Charts and animation without a library                                        | They are few and specific; plain SVG and CSS keep the bundle small and follow the theme tokens.                          |
+| 2026-12-23 | Illustration drawn in code instead of photos                                  | Stays sharp, follows the theme, has no licence to track and needs no image downloads.                                    |

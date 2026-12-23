@@ -4,26 +4,26 @@
  * Design tokens. Pages use the semantic names below (surface, ink, brand, low/medium/high), never
  * raw palette colours, so light and dark mode are defined once, here.
  *
- * Green, amber and red mean risk or outcome everywhere. The brand colour is therefore an ink blue:
- * it never competes with the data.
+ * In the data, green, amber and red always mean risk or outcome. The brand colour is therefore an
+ * indigo, which never competes with them.
  */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
   color-scheme: light;
-  --bg: #f3f5f9;
+  --bg: #fcfcfe;
   --surface: #ffffff;
-  --inset: #f6f7fb;
-  --track: #e6eaf2;
+  --inset: #f3f5fb;
+  --track: #e8ebf5;
   --raised: #ffffff;
   --line: #e1e6ef;
   --line-strong: #c6cfdf;
-  --ink: #121a2f;
-  --ink-2: #414b63;
-  --ink-3: #5d667d;
+  --ink: #141c46;
+  --ink-2: #3d4670;
+  --ink-3: #596184;
 
-  --brand: #2b4acb;
-  --brand-hover: #223bab;
+  --brand: #26379f;
+  --brand-hover: #1c2a80;
   --brand-ink: #2440b3;
   --brand-soft: #e8edfd;
 
@@ -50,27 +50,51 @@
   --heat-ink-low: #121a2f;
   --heat-ink-high: #ffffff;
 
+  /* Section colours: whole bands of the page, never used to mean anything. */
+  --sky-block: #d9ebf9;
+  --marigold-block: #fde7b7;
+  --rose-block: #fadcdf;
+  --mint-block: #d7ecdf;
+  --lilac-block: #e6e0f8;
+
+  /* The street, in the afternoon. */
+  --sky: linear-gradient(#a9d8f2 0%, #d3e9f3 42%, #fde9cd 76%, #fbd7a6 100%);
+  --sun: #fff6d8;
+  --glow: rgb(255 226 150 / 0.75);
+  --stars: none;
+  --stars-on: 0;
+  --far: #c3dbe6;
+  --near: #b3d2cf;
+  --road: #6f7698;
+  --kerb: #f4ead9;
+  --dusk: #1a2158;
+  --dusk-amount: 0%;
+  --window: #3b5488;
+  --window-lit: #4a669c;
+  --shop: #40405f;
+  --iron: #3c4568;
+
   --shadow-card: 0 1px 2px rgb(18 26 47 / 0.05);
   --shadow-pop: 0 12px 32px -8px rgb(18 26 47 / 0.22), 0 2px 6px rgb(18 26 47 / 0.08);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0d1222;
-  --surface: #141a2b;
-  --inset: #1b2236;
-  --track: #1f2740;
-  --raised: #3a4668;
-  --line: #262f47;
-  --line-strong: #3f4b6b;
+  --bg: #0f1538;
+  --surface: #19214d;
+  --inset: #202a5c;
+  --track: #28326a;
+  --raised: #475399;
+  --line: #2b356c;
+  --line-strong: #4a569a;
   --ink: #eef1f9;
-  --ink-2: #bcc5da;
-  --ink-3: #8f9ab5;
+  --ink-2: #cad1ee;
+  --ink-3: #a0aad3;
 
-  --brand: #4a68e8;
+  --brand: #5068e6;
   --brand-hover: #3f5cda;
   --brand-ink: #a6b9ff;
-  --brand-soft: #1f2a52;
+  --brand-soft: #2b3a86;
 
   --good-ink: #74d6c5;
   --good-soft: #12332f;
@@ -92,6 +116,32 @@
   --heat-5: #c3cfff;
   --heat-ink-low: #ffffff;
   --heat-ink-high: #0d1222;
+
+  --sky-block: #17265e;
+  --marigold-block: #2d2750;
+  --rose-block: #33214f;
+  --mint-block: #14305a;
+  --lilac-block: #241f5c;
+
+  /* The same street at night. */
+  --sky: linear-gradient(#0b1034 0%, #1a2160 48%, #45357f 80%, #7a4a86 100%);
+  --sun: #f5f0dc;
+  --glow: rgb(214 214 255 / 0.22);
+  --stars:
+    radial-gradient(1.5px 1.5px at 40px 60px, #fff, transparent),
+    radial-gradient(1px 1px at 130px 20px, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 210px 120px, #fff, transparent),
+    radial-gradient(1px 1px at 280px 70px, #fff, transparent);
+  --stars-on: 0.7;
+  --far: #2a2c72;
+  --near: #21265f;
+  --road: #171b42;
+  --kerb: #50528c;
+  --dusk-amount: 40%;
+  --window: #1a214f;
+  --window-lit: #ffd078;
+  --shop: #ffc766;
+  --iron: #14183d;
 
   --shadow-card: none;
   --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
@@ -123,6 +173,11 @@
   --color-bad-ink: var(--bad-ink);
   --color-bad-soft: var(--bad-soft);
   --color-bad: var(--bad);
+  --color-sky-block: var(--sky-block);
+  --color-marigold-block: var(--marigold-block);
+  --color-rose-block: var(--rose-block);
+  --color-mint-block: var(--mint-block);
+  --color-lilac-block: var(--lilac-block);
   --color-low: var(--low);
   --color-medium: var(--medium);
   --color-high: var(--high);
@@ -200,6 +255,44 @@
 
 @utility hatched {
   background-image: repeating-linear-gradient(45deg, var(--inset) 0 4px, var(--track) 4px 8px);
+}
+
+/* Page content sits in a centred column; anything marked `bleed` spans the window. */
+@utility page-grid {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(1.25rem, 1fr) minmax(0, 77.5rem) minmax(1.25rem, 1fr);
+  & > * {
+    grid-column: 2;
+    min-width: 0;
+  }
+  & > .bleed {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The same column, for the inside of a full-width band. */
+@utility column {
+  margin-inline: auto;
+  width: min(100% - 2.5rem, 77.5rem);
+}
+
+@utility scene {
+  --ground: 2.75rem;
+  --foot: calc(var(--ground) - 1.25rem);
+  --skyline: 13rem;
+  --sun-x: 46%;
+}
+
+/* The courier rides up to the first house and stops. */
+@keyframes ride {
+  from {
+    transform: translateX(-900px);
+  }
+}
+
+@utility ride-in {
+  animation: ride 2.6s cubic-bezier(0.15, 0.7, 0.25, 1) backwards;
 }
 
 @keyframes rise {

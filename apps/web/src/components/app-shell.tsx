@@ -11,6 +11,7 @@ import { Kbd } from "./kbd";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
 
+/** The menu on small screens. */
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   return (
@@ -51,7 +52,7 @@ function Account() {
   const router = useRouter();
 
   return (
-    <div className="flex items-center gap-3 border-t border-line p-4">
+    <div className="flex items-center gap-3 p-4">
       <span
         aria-hidden="true"
         className="display grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-lg text-brand-ink"
@@ -79,6 +80,58 @@ function Account() {
   );
 }
 
+function TopLinks() {
+  const pathname = usePathname();
+  return (
+    <nav aria-label="Main" className="hidden lg:block">
+      <ul className="flex items-center gap-1 xl:gap-3">
+        {NAV.flatMap((group) => group.items).map(({ href, label, short }) => {
+          const active = pathname === href || pathname.startsWith(`${href}/`);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={`relative block whitespace-nowrap px-2.5 py-2 text-[15px] transition-colors after:absolute after:inset-x-2.5 after:bottom-0.5 after:h-0.5 after:origin-left after:rounded-full after:bg-current after:transition-transform ${
+                  active
+                    ? "font-semibold text-ink"
+                    : "text-ink-2 after:scale-x-0 hover:text-ink hover:after:scale-x-100"
+                }`}
+              >
+                {short ?? label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** Brand, user and sign-out, behind the brand's initial. */
+function AccountMenu() {
+  const { brand } = useSession();
+  return (
+    <div className="hidden lg:block">
+      <button
+        type="button"
+        popoverTarget="account"
+        aria-label={`Account: ${brand.name}`}
+        className="display grid size-9 place-items-center rounded-full bg-brand text-lg leading-none text-white hover:bg-brand-hover"
+      >
+        {brand.name.charAt(0).toUpperCase()}
+      </button>
+      <div
+        id="account"
+        popover="auto"
+        className="inset-auto right-8 top-20 m-0 w-72 rounded-2xl border-0 p-0 bg-surface text-ink shadow-pop"
+      >
+        <Account />
+      </div>
+    </div>
+  );
+}
+
 /** Opens the command palette, from here or with Ctrl K (Cmd K) or / anywhere. */
 function PaletteButton() {
   const [open, setOpen] = useState(false);
@@ -102,11 +155,12 @@ function PaletteButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-keyshortcuts="Control+K Meta+K /"
-        className="flex h-10 w-full max-w-sm items-center gap-2.5 rounded-lg border border-line bg-surface px-3 text-left text-sm text-ink-3 transition-colors hover:border-line-strong"
+        aria-label="Find an order or a page"
+        className="flex h-9 items-center gap-2 rounded-full px-3 text-sm text-ink-2 transition-colors hover:bg-track hover:text-ink"
       >
         <Search className="size-4 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate">Find an order or a page</span>
-        <span className="hidden gap-1 sm:flex" aria-hidden="true">
+        <span className="max-sm:hidden">Find</span>
+        <span className="hidden gap-1 xl:flex" aria-hidden="true">
           <Kbd>Ctrl</Kbd>
           <Kbd>K</Kbd>
         </span>
@@ -146,43 +200,60 @@ function Drawer({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Sidebar (a drawer on small screens), search bar and page area. */
+/** True once the page has moved: the top bar then needs a background of its own. */
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return scrolled;
+}
+
+/** Top bar over the page's street scene, a drawer menu on small screens, and the page itself. */
 export function AppShell({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
+  const scrolled = useScrolled();
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-white"
       >
         Skip to content
       </a>
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line lg:flex">
-        <Link href="/dashboard" className="flex h-16 items-center px-5">
-          <Logo />
-        </Link>
-        <Navigation />
-        <Account />
-      </aside>
-      {drawer && <Drawer onClose={() => setDrawer(false)} />}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="sticky top-0 z-20 flex h-16 items-center gap-2 bg-bg/90 px-4 backdrop-blur sm:px-8">
-          <button
-            type="button"
-            onClick={() => setDrawer(true)}
-            aria-label="Open menu"
-            className="-ml-2 grid size-10 shrink-0 place-items-center rounded-lg text-ink-2 hover:bg-track lg:hidden"
-          >
-            <Menu className="size-5" aria-hidden="true" />
-          </button>
-          <PaletteButton />
-          <span className="ml-auto" />
-          <ThemeToggle />
+      {/* The negative margin lets the scene start behind the bar. */}
+      <div
+        className={`sticky top-0 z-30 -mb-18 transition-[background-color,box-shadow] duration-300 ${scrolled ? "bg-bg shadow-card" : ""}`}
+      >
+        <div className="column flex h-18 items-center justify-between gap-4">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setDrawer(true)}
+              aria-label="Open menu"
+              className="-ml-2 grid size-10 shrink-0 place-items-center rounded-full text-ink hover:bg-surface/60 lg:hidden"
+            >
+              <Menu className="size-5" aria-hidden="true" />
+            </button>
+            <Link href="/dashboard" aria-label="OrderShield overview">
+              <Logo />
+            </Link>
+          </div>
+          <TopLinks />
+          <div className="flex items-center gap-1 rounded-full bg-surface p-1 shadow-card">
+            <PaletteButton />
+            <ThemeToggle />
+            <AccountMenu />
+          </div>
         </div>
-        <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-4 pb-16 pt-4 sm:px-8">
-          {children}
-        </main>
       </div>
+      {drawer && <Drawer onClose={() => setDrawer(false)} />}
+      <main id="main" className="page-grid flex-1 pb-24">
+        {children}
+      </main>
     </div>
   );
 }

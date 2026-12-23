@@ -12,12 +12,14 @@ import {
 export interface NavItem {
   href: string;
   label: string;
+  /** For the top bar, where the full label is too long. */
+  short?: string;
   icon: LucideIcon;
   /** Extra words the command palette finds it by. */
   words?: string;
 }
 
-/** The dashboard's pages, in the order the sidebar lists them. */
+/** The dashboard's pages, in the order the menu lists them. */
 export const NAV: { heading: string; items: NavItem[] }[] = [
   {
     heading: "Daily work",
@@ -37,7 +39,13 @@ export const NAV: { heading: string; items: NavItem[] }[] = [
   {
     heading: "Setup",
     items: [
-      { href: "/integrations", label: "Stores & API keys", icon: Store, words: "webhook connect" },
+      {
+        href: "/integrations",
+        label: "Stores & API keys",
+        short: "Stores",
+        icon: Store,
+        words: "webhook connect",
+      },
       { href: "/settings", label: "Settings", icon: Settings, words: "cost channel" },
     ],
   },

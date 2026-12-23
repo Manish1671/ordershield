@@ -53,6 +53,7 @@ export default function ModelPage() {
     <>
       <PageHeader
         title="Risk model"
+        block="office"
         subtitle="How orders are scored, and how the trained model did on orders it never saw in training."
       />
       <ErrorNote>{error}</ErrorNote>

@@ -41,6 +41,7 @@ export default function SettingsPage() {
     <>
       <PageHeader
         title="Settings"
+        block="homes"
         subtitle="How OrderShield talks to your customers, and the figures behind its estimates."
       />
       <ErrorNote>{error}</ErrorNote>

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { apiFetch, authedFetch, errorMessage } from "../lib/api";
 import { Logo } from "./logo";
-import { ParcelLabel } from "./parcel-label";
+import { Scene, Street } from "./street";
 import { ThemeToggle } from "./theme-toggle";
 import { Button, ErrorNote, Field, inputClass } from "./ui";
 
@@ -61,7 +61,7 @@ export function AuthForm(props: {
           <ThemeToggle />
         </div>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">
-          <h1 className="display text-4xl leading-none">{props.title}</h1>
+          <h1 className="display text-5xl leading-none">{props.title}</h1>
           <p className="mt-3 text-ink-2">{props.subtitle}</p>
           <form onSubmit={(e) => void onSubmit(e)} className="mt-8 flex flex-col gap-5">
             {props.children}
@@ -73,21 +73,25 @@ export function AuthForm(props: {
           <p className="mt-6 text-sm text-ink-2">{props.footer}</p>
         </div>
       </main>
-      <aside className="hidden flex-col justify-center overflow-hidden bg-[#1d2f8c] p-12 text-white lg:flex">
-        <div className="mx-auto w-full max-w-md">
-          <p className="display text-[2.6rem] leading-[1.05]">Know before it ships.</p>
-          <p className="mb-10 mt-4 max-w-[42ch] leading-relaxed text-white/85">
-            Every order gets a score with reasons you can read. The doubtful ones are checked with
-            the customer first.
-          </p>
-          <ParcelLabel
-            name="Asha Verma"
-            lines={["House 14, Lane 3, Kankarbagh", "Patna, Bihar"]}
-            pin="800020"
-            payment="COD"
-            amount="₹2,499"
-          />
-        </div>
+      <aside className="hidden p-3 lg:block">
+        <Scene
+          className="h-full rounded-[2rem] [--ground:4rem] [--sun-x:76%]"
+          scene={
+            <Street
+              block="home"
+              courier
+              className="absolute bottom-(--foot) right-0 h-[min(26rem,27vw)] max-w-none"
+            />
+          }
+        >
+          <div className="p-10 xl:p-14">
+            <p className="display max-w-[9ch] text-6xl leading-[0.94]">Know before it ships.</p>
+            <p className="mt-5 max-w-[34ch] text-lg leading-relaxed text-ink-2">
+              Every order gets a score with reasons you can read. The doubtful ones are checked with
+              the customer first.
+            </p>
+          </div>
+        </Scene>
       </aside>
     </div>
   );

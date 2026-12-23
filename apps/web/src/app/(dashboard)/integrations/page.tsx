@@ -317,6 +317,7 @@ export default function IntegrationsPage() {
     <>
       <PageHeader
         title="Stores & API keys"
+        block="market"
         subtitle="Connect the stores that send orders to OrderShield."
       />
       <div className="grid items-start gap-5 xl:grid-cols-2">
