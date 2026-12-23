@@ -1,4 +1,10 @@
-import { ConflictException, Inject, Injectable, UnauthorizedException } from "@nestjs/common";
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from "@nestjs/common";
 import type {
   AuthSessionResponse,
   LoginRequest,
@@ -99,6 +105,19 @@ export class AuthService {
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     const tokens = await this.startSession(user, meta);
     return { session: toSessionResponse(user), tokens };
+  }
+
+  /**
+   * Signs a visitor in to the public demo without a password. Only the account named in the config
+   * can be entered, and only while it is a VIEWER, so a wrong setting cannot open a real account.
+   */
+  async enterDemo(meta: ClientMeta): Promise<AuthResult> {
+    const email = this.config.DEMO_VIEWER_EMAIL;
+    const user = email
+      ? await this.prisma.user.findUnique({ where: { email }, include: { brand: true } })
+      : null;
+    if (user?.role !== "VIEWER") throw new NotFoundException("The demo is not available here");
+    return { session: toSessionResponse(user), tokens: await this.startSession(user, meta) };
   }
 
   /**

@@ -5,6 +5,8 @@ x-node-app: &node-app
   build:
     context: .
     dockerfile: docker/node.Dockerfile
+    args:
+      NEXT_PUBLIC_DEMO: ${NEXT_PUBLIC_DEMO:-false}
   image: ordershield/node:dev
   restart: unless-stopped
 
@@ -63,6 +65,7 @@ services:
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      DEMO_VIEWER_EMAIL: ${DEMO_VIEWER_EMAIL:-}
       # One JSON object per log line, as a log shipper would want it.
       LOG_FORMAT: ${LOG_FORMAT:-json}
       RATE_LIMIT_AUTH_PER_MINUTE: ${RATE_LIMIT_AUTH_PER_MINUTE:-10}

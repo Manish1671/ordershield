@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { NAV } from "../lib/nav";
-import { useSession } from "../lib/session";
+import { useCanEdit, useSession } from "../lib/session";
 import { walk } from "../lib/walk";
 import { CommandPalette, signOut } from "./command-palette";
 import { Kbd } from "./kbd";
@@ -217,6 +217,7 @@ function useScrolled() {
 export function AppShell({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   const scrolled = useScrolled();
+  const canEdit = useCanEdit();
   const path = usePathname();
   const [at, setAt] = useState<{ path: string; way: ReturnType<typeof walk> }>({ path, way: null });
   if (at.path !== path) setAt({ path, way: walk(at.path, path) });
@@ -245,6 +246,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link href="/dashboard" aria-label="OrderShield overview">
               <Logo />
             </Link>
+            {!canEdit && (
+              <span
+                title="You can look at everything; changes are turned off"
+                className="ml-2 whitespace-nowrap rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 shadow-card max-sm:hidden"
+              >
+                View only
+              </span>
+            )}
           </div>
           <TopLinks />
           <div className="flex items-center gap-1 rounded-full bg-surface p-1 shadow-card">

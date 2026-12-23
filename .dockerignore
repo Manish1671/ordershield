@@ -10,6 +10,7 @@
 **/.mypy_cache
 .git
 .env
+.sim
 .env.*
 !.env.example
 *.log

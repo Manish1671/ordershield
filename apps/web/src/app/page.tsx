@@ -2,6 +2,7 @@ import { DEFAULT_RULES } from "@ordershield/shared";
 import { ArrowDown, ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { DemoButton } from "../components/demo-button";
 import { Journey } from "../components/landing/journey";
 import { SampleChart } from "../components/landing/sample-chart";
 import { ScoreDemo } from "../components/landing/score-demo";
@@ -9,6 +10,7 @@ import { Logo } from "../components/logo";
 import { ThemeToggle } from "../components/theme-toggle";
 import { Scene, Street } from "../components/street";
 import { Badge, buttonClass } from "../components/ui";
+import { HAS_DEMO } from "../lib/demo";
 import { describeAction, describeCondition } from "../lib/rule-text";
 import { webhookExample } from "../lib/webhook-example";
 
@@ -52,9 +54,13 @@ export default function HomePage() {
             OrderShield checks the doubtful orders first.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Link href="/signup" className={buttonClass("primary", "lg")}>
-              Create an account
-            </Link>
+            {HAS_DEMO ? (
+              <DemoButton />
+            ) : (
+              <Link href="/signup" className={buttonClass("primary", "lg")}>
+                Create an account
+              </Link>
+            )}
             <a
               href="#route"
               className="inline-flex items-center gap-1.5 font-medium underline decoration-ink/30 underline-offset-8 hover:decoration-ink"
@@ -173,10 +179,16 @@ export default function HomePage() {
             <h2 className="display max-w-[11ch] text-5xl leading-[0.95] lg:text-7xl">
               Check the next order before it ships
             </h2>
-            <Link href="/signup" className={`${buttonClass("primary", "lg")} mt-8`}>
-              Create an account
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              {HAS_DEMO && <DemoButton />}
+              <Link
+                href="/signup"
+                className={buttonClass(HAS_DEMO ? "secondary" : "primary", "lg")}
+              >
+                Create an account
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
         </Scene>
       </main>

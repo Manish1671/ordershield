@@ -23,8 +23,13 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
 # Next.js inlines NEXT_PUBLIC_* at build time, so a deployment sets the public API address here.
 ARG NEXT_PUBLIC_API_URL=http://localhost:4000
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+# "true" shows the "See the live demo" buttons (needs DEMO_VIEWER_EMAIL on the API).
+ARG NEXT_PUBLIC_DEMO=false
+ENV NEXT_PUBLIC_DEMO=$NEXT_PUBLIC_DEMO
 RUN pnpm turbo run build --filter="./apps/*" --filter="./packages/*"
 
 FROM build AS runtime
+# The simulator keeps its store credentials here, on a volume.
+RUN mkdir -p /repo/.sim && chown node:node /repo/.sim
 ENV NODE_ENV=production
 USER node

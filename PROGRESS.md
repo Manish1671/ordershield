@@ -2,6 +2,16 @@
 
 ## Done
 
+### Public demo, ready to go live (2026-12-23)
+
+- "See the live demo" (`POST /auth/demo`) signs a visitor in to the demo brand as a VIEWER, with no
+  password. It is off unless `DEMO_VIEWER_EMAIL` and `NEXT_PUBLIC_DEMO` are set, and refuses any account
+  that is not a VIEWER. Tests check that a visitor can read every page and that changes are refused.
+- `pnpm db:seed` creates the view-only user, and runs in production unless given the example password.
+- The production stack has a `simulator` tool. `sim respond` waits when the API rate limits it.
+- Rehearsed the steps in `docs/deployment.md` on this machine with a throwaway copy of the production
+  stack: 200 synthetic orders, HTTPS, demo entry over the API. Not deployed yet.
+
 ### Rule pictures, a living sky and walking between pages (2026-12-23)
 
 - Each rule is a card that reads "when this, then that", with a drawing for every condition and action
@@ -312,8 +322,7 @@ showed the startup `ping` job being processed. `pnpm lint`, `pnpm typecheck`, `p
 ## Next
 
 **Phase 10, part 2: Go live**: push to GitHub and get CI green, deploy to a server, test Razorpay in
-test mode, add a public read-only demo login (needs a way to create VIEWER users) with the simulator
-running at a low rate, record a short demo video.
+test mode, fill the demo and schedule the simulator, record a short demo video.
 
 ## Known issues
 

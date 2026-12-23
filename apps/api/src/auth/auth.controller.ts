@@ -59,6 +59,20 @@ export class AuthController {
     return session;
   }
 
+  /** Enters the public view-only demo, if this server has one. */
+  @Public()
+  @RateLimit("auth")
+  @Post("demo")
+  @HttpCode(200)
+  async demo(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthSessionResponse> {
+    const { session, tokens } = await this.auth.enterDemo(clientMeta(req));
+    setAuthCookies(res, this.config, tokens);
+    return session;
+  }
+
   /** Exchanges the refresh cookie for a new access + refresh cookie pair. */
   @Public()
   @RateLimit("auth")

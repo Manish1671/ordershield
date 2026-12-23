@@ -10,6 +10,7 @@ x-node-app: &node-app
     dockerfile: docker/node.Dockerfile
     args:
       NEXT_PUBLIC_API_URL: https://${API_DOMAIN:?set API_DOMAIN}
+      NEXT_PUBLIC_DEMO: ${NEXT_PUBLIC_DEMO:-false}
   image: ordershield/node:prod
   restart: unless-stopped
   logging: &logging
@@ -92,6 +93,8 @@ services:
       TRUST_PROXY: 1
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY}
+      # View-only account behind the "See the live demo" button; empty turns the demo off.
+      DEMO_VIEWER_EMAIL: ${DEMO_VIEWER_EMAIL:-}
       # Production refuses the mock provider: use Razorpay test-mode keys for a demo.
       PAYMENT_PROVIDER: razorpay
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:?set RAZORPAY_KEY_ID}
@@ -140,7 +143,23 @@ services:
       start_period: 15s
       retries: 5
 
+  # One-shot SYNTHETIC data tool for the public demo; see docs/deployment.md.
+  simulator:
+    <<: *node-app
+    restart: "no"
+    profiles: ["tools"]
+    entrypoint: ["node", "apps/simulator/dist/cli.js"]
+    command: ["--help"]
+    environment:
+      API_URL: http://api:4000
+      SIM_CONFIG: /repo/.sim/config.json
+      SEED_OWNER_EMAIL: ${SEED_OWNER_EMAIL:-}
+      SEED_OWNER_PASSWORD: ${SEED_OWNER_PASSWORD:-}
+    volumes:
+      - simulator-data:/repo/.sim
+
 volumes:
   postgres-data:
   redis-data:
   caddy-data:
+  simulator-data:

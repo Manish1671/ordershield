@@ -70,7 +70,7 @@ export function AuthForm(props: {
               {busy ? "One moment…" : props.submitLabel}
             </Button>
           </form>
-          <p className="mt-6 text-sm text-ink-2">{props.footer}</p>
+          <div className="mt-6 text-sm text-ink-2">{props.footer}</div>
         </div>
       </main>
       <aside className="hidden p-3 lg:block">

@@ -49,6 +49,16 @@ const EnvSchema = z
     RAZORPAY_KEY_SECRET: z.string().optional(),
     /** Secret set on the Razorpay webhook (Dashboard > Webhooks), for X-Razorpay-Signature. */
     RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+    /**
+     * View-only account that anyone may enter without a password (public demo). Unset: no demo.
+     * Create it with `pnpm db:seed`.
+     */
+    DEMO_VIEWER_EMAIL: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .optional()
+      .transform((v) => v || undefined),
     /** "json" (one JSON object per line, for log shipping) or "pretty". Default: json in production. */
     LOG_FORMAT: z.enum(["json", "pretty"]).optional(),
     /** If set, GET /metrics needs `Authorization: Bearer <METRICS_TOKEN>`. */

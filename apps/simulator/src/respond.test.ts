@@ -98,6 +98,26 @@ describe("synthetic customer responses", () => {
     expect(s).toMatchObject({ alreadyClosed: 1, confirmed: 0 });
   });
 
+  it("waits as long as the API asks when it is rate limited", async () => {
+    const api = fakeApi(view);
+    let limited = 2;
+    const waits: number[] = [];
+    const fetchFn = ((url: URL, init?: RequestInit) =>
+      limited-- > 0
+        ? Promise.resolve(new Response("", { status: 429, headers: { "retry-after": "7" } }))
+        : api.fetchFn(url, init)) as typeof fetch;
+    const id = find((d) => d.action === "accept");
+    const s = await respondToLinks(
+      "http://api.test",
+      new Map([[id, "tok"]]),
+      1,
+      fetchFn,
+      async (ms) => waits.push(ms),
+    );
+    expect(s).toMatchObject({ confirmed: 1, failed: 0 });
+    expect(waits).toEqual([7000, 7000]);
+  });
+
   it("reads the newest link per order from the outbox", async () => {
     const outbox = [
       { body: "Reminder http://x/v/new-token now", order: { externalId: "A" } },

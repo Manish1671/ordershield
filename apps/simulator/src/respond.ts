@@ -85,6 +85,7 @@ export async function respondToLinks(
   links: Map<string, string>,
   concurrency: number,
   fetchFn: typeof fetch = fetch,
+  sleep: (ms: number) => Promise<unknown> = (ms) => new Promise((r) => setTimeout(r, ms)),
 ): Promise<RespondSummary> {
   const s: RespondSummary = {
     considered: 0,
@@ -97,13 +98,18 @@ export async function respondToLinks(
     failed: 0,
   };
 
-  async function call<T>(token: string, path: string, body?: unknown): Promise<T> {
+  async function call<T>(token: string, path: string, body?: unknown, attempt = 0): Promise<T> {
     const res = await fetchFn(new URL(`/public/verifications/${token}${path}`, apiUrl), {
       method: body === undefined ? "GET" : "POST",
       ...(body === undefined
         ? {}
         : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     });
+    if (res.status === 429 && attempt < 5) {
+      // The API limits each address per minute; real customers would not all share one.
+      await sleep((Number(res.headers.get("retry-after")) || 60) * 1000);
+      return call<T>(token, path, body, attempt + 1);
+    }
     const text = await res.text();
     if (!res.ok) throw new HttpError(res.status, text);
     return JSON.parse(text) as T;
