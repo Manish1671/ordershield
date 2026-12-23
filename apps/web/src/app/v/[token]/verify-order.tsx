@@ -14,24 +14,59 @@ import {
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { LogoMark } from "../../../components/logo";
+import { Parcel, Stamp } from "../../../components/parcel";
+import { ParcelLabel } from "../../../components/parcel-label";
 import { Button, ErrorNote, Field, inputClass, PinCode, Skeleton } from "../../../components/ui";
 import { apiFetch } from "../../../lib/api";
-import { dateTime, rupees } from "../../../lib/format";
+import type { CustomerText } from "../../../lib/customer-text";
+import { rupees } from "../../../lib/format";
+import { LanguageProvider, LanguageSwitch, useText } from "../../../lib/language";
 import { PayOnline } from "./pay-online";
 
 type Issue = PublicVerificationView["addressIssues"][number];
-const UNKNOWN_LINK =
-  "This link is not one of ours, or part of it is missing. Open it again from the message you received.";
-
 type Mode = "view" | "edit" | "cancel";
 
 /** Big enough for a thumb, and 16px text so phones do not zoom into the field. */
 const touchInput = `${inputClass} h-12 w-full text-base`;
 
+/** What went wrong, kept without its wording so it follows a change of language. */
+type Problem =
+  | { kind: "unknown" | "offline" | "payment" }
+  | { kind: "failed"; status: number }
+  | { kind: "message"; message: string };
+
+function problemText(problem: Problem | null, t: CustomerText): string | null {
+  if (!problem) return null;
+  switch (problem.kind) {
+    case "unknown":
+      return t.unknownLink;
+    case "offline":
+      return t.offline;
+    case "payment":
+      return t.payFailed;
+    case "failed":
+      return t.failed(problem.status);
+    case "message":
+      return problem.message;
+  }
+}
+
 export function VerifyOrder({ token }: { token: string }) {
+  return (
+    <LanguageProvider>
+      <Verify token={token} />
+    </LanguageProvider>
+  );
+}
+
+function Verify({ token }: { token: string }) {
+  const t = useText();
   const base = `/public/verifications/${encodeURIComponent(token)}`;
   const [view, setView] = useState<PublicVerificationView | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const error = problemText(problem, t);
+  /** True once this visit answered the order, so the finish is played, not just shown. */
+  const [answered, setAnswered] = useState(false);
   const [mode, setMode] = useState<Mode>("view");
   const [busy, setBusy] = useState(false);
   const [addressSaved, setAddressSaved] = useState(false);
@@ -39,16 +74,21 @@ export function VerifyOrder({ token }: { token: string }) {
   const handle = useCallback(async (res: Response) => {
     if (res.ok) {
       const next = (await res.json()) as PublicVerificationView;
-      setView(next);
+      setView((before) => {
+        if (before?.status === "OPEN" && next.status !== "OPEN") setAnswered(true);
+        return next;
+      });
       setMode(next.status === "OPEN" && next.requiresAddressFix ? "edit" : "view");
-      setError(null);
+      setProblem(null);
       return;
     }
     const body = (await res.json().catch(() => ({}))) as { message?: string };
-    setError(
+    setProblem(
       res.status === 404
-        ? UNKNOWN_LINK
-        : (body.message ?? `Something went wrong (${res.status}). Please try again.`),
+        ? { kind: "unknown" }
+        : body.message
+          ? { kind: "message", message: body.message }
+          : { kind: "failed", status: res.status },
     );
   }, []);
 
@@ -56,7 +96,7 @@ export function VerifyOrder({ token }: { token: string }) {
     () =>
       apiFetch(base)
         .then(handle)
-        .catch(() => setError("Could not reach the server. Please try again.")),
+        .catch(() => setProblem({ kind: "offline" })),
     [base, handle],
   );
   useEffect(() => {
@@ -70,7 +110,7 @@ export function VerifyOrder({ token }: { token: string }) {
         await apiFetch(`${base}/${path}`, { method: "POST", body: JSON.stringify(body) }),
       );
     } catch {
-      setError("Could not reach the server. Please try again.");
+      setProblem({ kind: "offline" });
     } finally {
       setBusy(false);
     }
@@ -84,15 +124,15 @@ export function VerifyOrder({ token }: { token: string }) {
             <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-track text-ink-2">
               <Unlink className="size-7" aria-hidden="true" />
             </span>
-            <Heading title="We can't open this order" text={error} />
-            {error !== UNKNOWN_LINK && (
+            <Heading title={t.cannotOpen} text={error} />
+            {problem?.kind !== "unknown" && (
               <Button size="lg" className="mt-6" onClick={() => void load()}>
-                Try again
+                {t.tryAgain}
               </Button>
             )}
           </div>
         ) : (
-          <div role="status" aria-label="Loading your order" className="flex flex-col gap-4">
+          <div role="status" aria-label={t.loading} className="flex flex-col gap-4">
             <Skeleton className="h-16 w-4/5" />
             <Skeleton className="h-56 rounded-2xl" />
             <Skeleton className="h-14 rounded-xl" />
@@ -105,7 +145,7 @@ export function VerifyOrder({ token }: { token: string }) {
   if (view.status !== "OPEN") {
     return (
       <Shell brand={view.brandName}>
-        <Done view={view} />
+        <Done view={view} play={answered} />
         <OrderSummary view={view} />
       </Shell>
     );
@@ -115,11 +155,11 @@ export function VerifyOrder({ token }: { token: string }) {
     return (
       <Shell brand={view.brandName}>
         <Heading
-          title={view.requiresAddressFix ? "Help us find your door" : "Change your address"}
+          title={view.requiresAddressFix ? t.fixTitle : t.editTitle}
           text={
             view.requiresAddressFix
-              ? `Your address for order ${view.orderNumber} is missing details the courier needs.`
-              : `Order ${view.orderNumber}, ${rupees(view.amountPaise)}`
+              ? t.fixText(view.orderNumber)
+              : t.orderLine(view.orderNumber, view.amountPaise)
           }
         />
         <ErrorNote>{error}</ErrorNote>
@@ -140,10 +180,7 @@ export function VerifyOrder({ token }: { token: string }) {
   if (mode === "cancel") {
     return (
       <Shell brand={view.brandName}>
-        <Heading
-          title="Cancel this order?"
-          text={`Order ${view.orderNumber}, ${rupees(view.amountPaise)}. It will not be shipped.`}
-        />
+        <Heading title={t.cancelTitle} text={t.cancelText(view.orderNumber, view.amountPaise)} />
         <ErrorNote>{error}</ErrorNote>
         <CancelForm
           busy={busy}
@@ -159,23 +196,21 @@ export function VerifyOrder({ token }: { token: string }) {
   return (
     <Shell brand={view.brandName}>
       <Heading
-        title={addressSaved ? "Address saved. How will you pay?" : "Is this order right?"}
-        text={
-          addressSaved
-            ? "Choose one and your order is confirmed."
-            : "Confirm it and we will get it on its way to you."
-        }
+        title={addressSaved ? t.savedTitle : t.checkTitle}
+        text={addressSaved ? t.savedText : t.checkText}
       />
       <OrderSummary view={view} onEdit={() => setMode("edit")} />
       <ErrorNote>{error}</ErrorNote>
-      <section aria-label="Confirm" className="flex flex-col gap-3">
+      <section aria-label={t.confirm} className="flex flex-col gap-3">
         {offer ? (
           <PayOnline
             base={base}
             orderAmountPaise={view.amountPaise}
             discountPaise={offer}
             onDone={handle}
-            onError={setError}
+            onError={(message) =>
+              setProblem(message === null ? { kind: "payment" } : { kind: "message", message })
+            }
           />
         ) : null}
         <Button
@@ -185,31 +220,29 @@ export function VerifyOrder({ token }: { token: string }) {
           onClick={() => void post("confirm")}
           className="h-14"
         >
-          {!cod
-            ? "Yes, confirm my order"
-            : offer
-              ? `Confirm and pay ${rupees(view.amountPaise)} at the door`
-              : "Yes, I will pay on delivery"}
+          {!cod ? t.confirm : offer ? t.confirmCodInstead(view.amountPaise) : t.confirmCod}
         </Button>
         <Button variant="ghost" size="lg" disabled={busy} onClick={() => setMode("cancel")}>
-          I don&apos;t want this order
+          {t.notWanted}
         </Button>
-        <p className="text-center text-[13px] text-ink-3">
-          This link works until {dateTime(view.expiresAt)}
-        </p>
+        <p className="text-center text-[13px] text-ink-3">{t.worksUntil(t.when(view.expiresAt))}</p>
       </section>
     </Shell>
   );
 }
 
 function Shell({ brand, children }: { brand?: string; children: ReactNode }) {
+  const t = useText();
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 px-5 pb-6 pt-5">
-      {brand && <p className="display border-b border-line pb-4 text-lg leading-tight">{brand}</p>}
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 overflow-x-clip px-5 pb-6 pt-5">
+      <div className="flex min-h-10 items-center justify-between gap-4 border-b border-line pb-4">
+        <p className="display min-w-0 text-lg leading-tight">{brand}</p>
+        <LanguageSwitch />
+      </div>
       {children}
       <p className="mt-auto flex items-center justify-center gap-1.5 pt-6 text-[13px] text-ink-3">
         <LogoMark className="size-4" />
-        Checked by OrderShield{brand && ` for ${brand}`}
+        {t.checkedBy(brand)}
       </p>
     </main>
   );
@@ -224,7 +257,10 @@ function Heading({ title, text }: { title: string; text: string }) {
   );
 }
 
-function outcomeOf(view: PublicVerificationView): {
+function outcomeOf(
+  view: PublicVerificationView,
+  t: CustomerText,
+): {
   icon: LucideIcon;
   tone: string;
   title: string;
@@ -237,51 +273,81 @@ function outcomeOf(view: PublicVerificationView): {
       return {
         icon: ShieldCheck,
         tone: good,
-        title: "Paid. You're all set",
-        text: "Your order is confirmed. There is nothing to pay at the door.",
+        title: t.paidTitle,
+        text: t.paidText,
       };
     case "ADDRESS_UPDATED":
       return {
         icon: MapPin,
         tone: good,
-        title: "Thanks, address saved",
-        text: "Your order is confirmed and will go to the address below.",
+        title: t.addressTitle,
+        text: t.addressText,
       };
     case "CANCELLED":
       return {
         icon: Ban,
         tone: "bg-track text-ink-2",
-        title: "Order cancelled",
-        text: cod
-          ? "It will not be shipped, and there is nothing to pay."
-          : "It will not be shipped. Contact the store about your payment.",
+        title: t.cancelledTitle,
+        text: cod ? t.cancelledCod : t.cancelledPrepaid,
       };
     case "EXPIRED":
       return {
         icon: Clock,
         tone: "bg-warn-soft text-warn-ink",
-        title: "This link has expired",
-        text: "Contact the store if you still want this order.",
+        title: t.expiredTitle,
+        text: t.expiredText,
       };
     default:
       return {
         icon: BadgeCheck,
         tone: good,
-        title: "Thanks, order confirmed",
-        text: cod
-          ? `It will ship soon. Keep ${rupees(view.amountPaise)} ready for the courier.`
-          : "It will ship soon.",
+        title: t.confirmedTitle,
+        text: cod ? t.confirmedCod(view.amountPaise) : t.confirmedPrepaid,
       };
   }
 }
 
-function Done({ view }: { view: PublicVerificationView }) {
-  const { icon: Icon, tone, title, text } = outcomeOf(view);
+/** The answer, on the customer's own parcel: it turns to face them and is stamped. */
+function Done({ view, play }: { view: PublicVerificationView; play: boolean }) {
+  const t = useText();
+  const { icon: Icon, tone, title, text } = outcomeOf(view, t);
+  const stamp = t.stamp[view.status];
+  // Starts turned away and swings round, but only when it was answered just now.
+  const [turn, setTurn] = useState(play ? -58 : -20);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setTurn(-20));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const a = view.address;
+  const cod = view.paymentMethod === "COD";
   return (
-    <section role="status" className="rise-in flex flex-col items-start py-2">
-      <span className={`mb-4 grid size-14 place-items-center rounded-2xl ${tone}`}>
-        <Icon className="size-7" aria-hidden="true" />
-      </span>
+    <section role="status" className="flex flex-col items-start">
+      {stamp ? (
+        <div className="grid w-full place-items-center pb-14 pt-10 [--parcel:270]">
+          <Parcel turn={turn}>
+            <div className="relative w-[88%]">
+              <ParcelLabel
+                onBox
+                name={a.name ?? ""}
+                lines={[a.line1, [a.line2, a.city].filter(Boolean).join(", ")]}
+                pin={a.pincode}
+                payment={cod ? "COD" : "PREPAID"}
+                amount={rupees(view.paidPaise ?? view.amountPaise)}
+              />
+              <Stamp
+                tone={view.status === "PAID" ? "blue" : "green"}
+                className="bottom-[4%] right-[5%]"
+              >
+                {stamp}
+              </Stamp>
+            </div>
+          </Parcel>
+        </div>
+      ) : (
+        <span className={`rise-in my-4 grid size-14 place-items-center rounded-2xl ${tone}`}>
+          <Icon className="size-7" aria-hidden="true" />
+        </span>
+      )}
       <Heading title={title} text={text} />
     </section>
   );
@@ -292,15 +358,16 @@ function OrderSummary(props: {
   hideAddress?: boolean;
   onEdit?: () => void;
 }) {
+  const t = useText();
   const { view } = props;
   const a = view.address;
   return (
     <section
-      aria-label="Your order"
+      aria-label={t.yourOrder}
       className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card"
     >
       <div className="px-5 pt-4 text-[13px] text-ink-3">
-        Order {view.orderNumber}, placed {dateTime(view.placedAt)}
+        {t.placed(view.orderNumber, t.when(view.placedAt))}
       </div>
       <ul className="px-5 py-2">
         {view.items.map((item, i) => (
@@ -317,13 +384,13 @@ function OrderSummary(props: {
       </ul>
       {view.paidPaise !== null && view.paidPaise < view.amountPaise && (
         <div className="flex justify-between gap-4 border-t border-line px-5 py-3 text-good-ink">
-          <span>Discount for paying online</span>
+          <span>{t.discount}</span>
           <span className="tabular-nums">−{rupees(view.amountPaise - view.paidPaise)}</span>
         </div>
       )}
       <div className="flex items-baseline justify-between gap-4 border-t border-line px-5 py-3.5">
         <span className="text-sm text-ink-2">
-          {view.paymentMethod === "COD" ? "Pay on delivery" : "Paid online"}
+          {view.paymentMethod === "COD" ? t.payOnDelivery : t.paidOnline}
         </span>
         <span className="display text-2xl leading-none tabular-nums">
           {rupees(view.paidPaise ?? view.amountPaise)}
@@ -344,7 +411,7 @@ function OrderSummary(props: {
             {props.onEdit && (
               <Button variant="secondary" size="sm" className="h-10" onClick={props.onEdit}>
                 <Pencil className="size-3.5" aria-hidden="true" />
-                Change
+                {t.change}
               </Button>
             )}
           </div>
@@ -357,31 +424,14 @@ function OrderSummary(props: {
   );
 }
 
-const FIELDS: {
-  name: keyof AddressInput;
-  label: string;
-  hint?: string;
-  required?: boolean;
-  autoComplete?: string;
-}[] = [
-  { name: "name", label: "Full name", autoComplete: "name" },
-  {
-    name: "line1",
-    label: "House or flat number, building",
-    hint: "Flat 302, Shanti Residency",
-    required: true,
-    autoComplete: "address-line1",
-  },
-  {
-    name: "line2",
-    label: "Street, area or locality",
-    hint: "Lane 4, Koregaon Park",
-    autoComplete: "address-line2",
-  },
-  { name: "landmark", label: "Landmark", hint: "Opposite HDFC Bank" },
-  { name: "pincode", label: "PIN code", required: true, autoComplete: "postal-code" },
-  { name: "city", label: "City", required: true, autoComplete: "address-level2" },
-  { name: "state", label: "State", required: true, autoComplete: "address-level1" },
+const FIELDS: { name: keyof AddressInput; required?: boolean; autoComplete?: string }[] = [
+  { name: "name", autoComplete: "name" },
+  { name: "line1", required: true, autoComplete: "address-line1" },
+  { name: "line2", autoComplete: "address-line2" },
+  { name: "landmark" },
+  { name: "pincode", required: true, autoComplete: "postal-code" },
+  { name: "city", required: true, autoComplete: "address-level2" },
+  { name: "state", required: true, autoComplete: "address-level1" },
 ];
 
 function AddressForm(props: {
@@ -394,6 +444,7 @@ function AddressForm(props: {
   onCancel?: () => void;
   onSubmit: (address: AddressInput) => void;
 }) {
+  const t = useText();
   const [address, setAddress] = useState<AddressInput>(props.initial);
   const [issues, setIssues] = useState<Issue[]>(props.issues);
 
@@ -426,26 +477,26 @@ function AddressForm(props: {
             <Lightbulb className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
             <ul className="flex flex-col gap-1 text-[15px] leading-snug">
               {issues.map((i) => (
-                <li key={i.code}>{i.suggestion}</li>
+                <li key={i.code}>{t.issue(i.code, i.suggestion)}</li>
               ))}
             </ul>
           </div>
         ) : (
           <p className="flex items-center gap-3 rounded-2xl bg-good-soft p-4 text-[15px] text-good-ink">
             <BadgeCheck className="size-5 shrink-0" aria-hidden="true" />
-            This address looks complete.
+            {t.addressComplete}
           </p>
         )}
       </div>
       <div className="grid grid-cols-2 gap-4">
         {FIELDS.map((f) => (
           <div key={f.name} className={f.name === "city" || f.name === "state" ? "" : "col-span-2"}>
-            <Field label={f.label}>
+            <Field label={t.fields[f.name].label}>
               <input
                 name={f.name}
                 value={address[f.name] ?? ""}
                 required={f.required}
-                placeholder={f.hint && `e.g. ${f.hint}`}
+                placeholder={t.fields[f.name].example && t.example(t.fields[f.name].example!)}
                 autoComplete={f.autoComplete}
                 inputMode={f.name === "pincode" ? "numeric" : undefined}
                 maxLength={f.name === "pincode" ? 6 : 200}
@@ -457,11 +508,11 @@ function AddressForm(props: {
         ))}
       </div>
       <Button type="submit" size="lg" disabled={props.busy} className="mt-1 h-14">
-        {props.paymentChoiceNext ? "Save address" : "Save and confirm my order"}
+        {props.paymentChoiceNext ? t.saveAddress : t.saveAndConfirm}
       </Button>
       {props.onCancel && (
         <Button variant="ghost" size="lg" onClick={props.onCancel}>
-          Go back
+          {t.goBack}
         </Button>
       )}
     </form>
@@ -473,6 +524,7 @@ function CancelForm(props: {
   onBack: () => void;
   onSubmit: (reason: string) => void;
 }) {
+  const t = useText();
   const [reason, setReason] = useState("");
   return (
     <form
@@ -482,7 +534,7 @@ function CancelForm(props: {
       }}
       className="flex flex-col gap-4"
     >
-      <Field label="Tell the store why (optional)">
+      <Field label={t.cancelReason}>
         <input
           value={reason}
           maxLength={300}
@@ -495,10 +547,10 @@ function CancelForm(props: {
         disabled={props.busy}
         className="h-14 rounded-xl bg-bad font-medium text-white hover:opacity-90 disabled:opacity-50"
       >
-        Yes, cancel my order
+        {t.cancelYes}
       </button>
       <Button variant="secondary" size="lg" className="h-14" onClick={props.onBack}>
-        No, keep it
+        {t.cancelNo}
       </Button>
     </form>
   );

@@ -2,40 +2,18 @@ import { DEFAULT_RULES } from "@ordershield/shared";
 import { ArrowDown, ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Journey } from "../components/landing/journey";
 import { SampleChart } from "../components/landing/sample-chart";
 import { ScoreDemo } from "../components/landing/score-demo";
 import { Logo } from "../components/logo";
 import { ThemeToggle } from "../components/theme-toggle";
-import { Badge, buttonClass, PinCode } from "../components/ui";
+import { Badge, buttonClass } from "../components/ui";
 import { describeAction, describeCondition } from "../lib/rule-text";
 import { webhookExample } from "../lib/webhook-example";
 
 const wrap = "mx-auto w-full max-w-[1200px] px-5 sm:px-8";
 const onInk =
   "inline-flex h-12 items-center gap-2 rounded-xl px-5 font-medium transition-colors active:translate-y-px";
-
-const ROUTE = [
-  {
-    title: "Order placed",
-    text: "Your store sends it over by webhook, whatever platform it runs on.",
-  },
-  {
-    title: "Scored",
-    text: "PIN code history, address, phone, value and past orders add up to one number.",
-  },
-  {
-    title: "Customer asked",
-    text: "Only the doubtful ones get a message: confirm, fix the address, or cancel.",
-  },
-  {
-    title: "Paid or confirmed",
-    text: "Offer a small discount to pay online, and there is nothing left to refuse at the door.",
-  },
-  {
-    title: "Shipped, and learned from",
-    text: "Every delivery or return improves the next score for that customer and PIN code.",
-  },
-];
 
 export default function HomePage() {
   return (
@@ -86,50 +64,11 @@ export default function HomePage() {
       </div>
 
       <main>
-        <section id="route" className={`${wrap} scroll-mt-8 py-20 lg:py-28`}>
-          <h2 className="display max-w-[18ch] text-4xl leading-[1.02] sm:text-5xl">
-            One order, from checkout to the door
+        <section id="route" className={`${wrap} scroll-mt-4 pt-20 lg:pt-28`}>
+          <h2 className="display max-w-[18ch] pb-8 text-4xl leading-[1.02] sm:text-6xl lg:pb-0">
+            One parcel, from checkout to the door
           </h2>
-          <ol className="mt-12 grid gap-0 lg:grid-cols-5">
-            {ROUTE.map((stop, i) => (
-              <li key={stop.title} className="relative flex gap-5 pb-9 last:pb-0 lg:block lg:pb-0">
-                {i < ROUTE.length - 1 && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-[15px] top-8 h-[calc(100%-2rem)] w-0.5 bg-brand lg:left-8 lg:top-[15px] lg:h-0.5 lg:w-[calc(100%-2rem)]"
-                  />
-                )}
-                <span
-                  aria-hidden="true"
-                  className="label-type relative grid size-8 shrink-0 place-items-center rounded-full bg-brand text-lg leading-none text-white"
-                >
-                  {i + 1}
-                </span>
-                <div className="lg:mt-5 lg:pr-6">
-                  <h3 className="font-semibold">{stop.title}</h3>
-                  <p className="mt-1 text-[15px] leading-relaxed text-ink-2">{stop.text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="border-y border-line bg-surface">
-          <div
-            className={`${wrap} grid grid-cols-[minmax(0,1fr)] items-center gap-x-16 gap-y-12 py-20 lg:grid-cols-2 lg:py-28`}
-          >
-            <div>
-              <h2 className="display text-4xl leading-[1.02] sm:text-5xl">
-                “Near hanuman mandir” is not an address
-              </h2>
-              <p className="mt-5 max-w-[52ch] text-lg leading-relaxed text-ink-2">
-                Couriers give up on addresses like that. OrderShield spots them, Hinglish directions
-                included, and asks the customer for exactly what is missing before you print the
-                label.
-              </p>
-            </div>
-            <AddressFix />
-          </div>
+          <Journey />
         </section>
 
         <section className={`${wrap} py-20 lg:py-28`}>
@@ -238,45 +177,5 @@ function Point({ title, children }: { title: string; children: ReactNode }) {
         {children}
       </span>
     </li>
-  );
-}
-
-/** The same address before and after the customer fixes it. Scores come from the risk service. */
-function AddressFix() {
-  return (
-    <div className="flex flex-col">
-      <div className="rounded-2xl border border-line bg-bg p-6">
-        <div className="flex items-start justify-between gap-4">
-          <p className="label-type text-2xl leading-snug">
-            Near hanuman mandir
-            <br />
-            Patna, Bihar
-          </p>
-          <Badge tone="amber">Address 40/100</Badge>
-        </div>
-        <ul className="mt-4 flex flex-col gap-1 text-[15px] text-ink-2">
-          <li>Add your house, flat or plot number.</li>
-          <li>Keep the landmark, but also give the house number and street.</li>
-        </ul>
-      </div>
-      <span className="z-10 -my-3 ml-6 grid size-10 place-items-center rounded-full bg-brand text-white">
-        <ArrowDown className="size-5" aria-hidden="true" />
-      </span>
-      <div className="rounded-2xl border border-line bg-bg p-6">
-        <div className="flex items-start justify-between gap-4">
-          <p className="label-type text-2xl leading-snug">
-            House 14, Lane 3, Kankarbagh Colony
-            <br />
-            Near Hanuman Mandir
-            <br />
-            Patna, Bihar
-          </p>
-          <Badge tone="green">Address 95/100</Badge>
-        </div>
-        <div className="mt-4">
-          <PinCode pin="800020" size="lg" />
-        </div>
-      </div>
-    </div>
   );
 }

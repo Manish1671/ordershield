@@ -12,7 +12,9 @@ export const OrderListQuerySchema = z.object({
   paymentMethod: z.enum(PAYMENT_METHODS).optional(),
   riskBand: z.enum(RISK_BANDS).optional(),
   storeId: z.uuid().optional(),
-  /** Matches order number, external id or customer phone (substring). */
+  /** State in the delivery address, e.g. "Bihar". */
+  state: z.string().trim().min(1).max(100).optional(),
+  /** Matches order number, external id, or customer name or phone (substring). */
   q: z.string().trim().max(100).optional(),
   /** Opaque: the id of the last order on the previous page. */
   cursor: z.uuid().optional(),

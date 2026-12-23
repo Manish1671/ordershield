@@ -1,3 +1,4 @@
+import "@fontsource-variable/anek-devanagari/wdth.css";
 import "@fontsource-variable/anek-latin/wdth.css";
 import "@fontsource-variable/instrument-sans/wght.css";
 import type { Metadata, Viewport } from "next";

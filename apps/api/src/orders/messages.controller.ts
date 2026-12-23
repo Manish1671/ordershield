@@ -22,7 +22,16 @@ export class MessagesController {
       where: q.orderId ? { orderId: q.orderId } : {},
       orderBy: { createdAt: "desc" },
       take: q.limit,
-      include: { order: { select: { orderNumber: true, externalId: true } } },
+      include: {
+        order: {
+          select: {
+            orderNumber: true,
+            externalId: true,
+            customer: { select: { name: true } },
+            verifications: { select: { status: true, respondedAt: true } },
+          },
+        },
+      },
     });
   }
 }

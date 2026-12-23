@@ -1,51 +1,15 @@
 "use client";
 
-import {
-  Gauge,
-  LayoutDashboard,
-  LogOut,
-  type LucideIcon,
-  Menu,
-  MessageSquareText,
-  Package,
-  Search,
-  Settings,
-  Store,
-  Workflow,
-  X,
-} from "lucide-react";
+import { LogOut, Menu, Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { apiFetch } from "../lib/api";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { NAV } from "../lib/nav";
 import { useSession } from "../lib/session";
+import { CommandPalette, signOut } from "./command-palette";
+import { Kbd } from "./kbd";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
-
-const NAV: { heading: string; items: { href: string; label: string; icon: LucideIcon }[] }[] = [
-  {
-    heading: "Daily work",
-    items: [
-      { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-      { href: "/orders", label: "Orders", icon: Package },
-      { href: "/messages", label: "Messages", icon: MessageSquareText },
-    ],
-  },
-  {
-    heading: "How orders are decided",
-    items: [
-      { href: "/rules", label: "Rules", icon: Workflow },
-      { href: "/model", label: "Risk model", icon: Gauge },
-    ],
-  },
-  {
-    heading: "Setup",
-    items: [
-      { href: "/integrations", label: "Stores & API keys", icon: Store },
-      { href: "/settings", label: "Settings", icon: Settings },
-    ],
-  },
-];
 
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -86,11 +50,6 @@ function Account() {
   const { user, brand } = useSession();
   const router = useRouter();
 
-  async function signOut() {
-    await apiFetch("/auth/logout", { method: "POST" }).catch(() => null);
-    router.replace("/login");
-  }
-
   return (
     <div className="flex items-center gap-3 border-t border-line p-4">
       <span
@@ -109,7 +68,7 @@ function Account() {
       </div>
       <button
         type="button"
-        onClick={() => void signOut()}
+        onClick={() => void signOut(() => router.replace("/login"))}
         aria-label="Sign out"
         title="Sign out"
         className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-track hover:text-ink"
@@ -120,27 +79,40 @@ function Account() {
   );
 }
 
-function OrderSearch() {
-  const router = useRouter();
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const q = String(new FormData(event.currentTarget).get("q") ?? "").trim();
-    if (q) router.push(`/orders?q=${encodeURIComponent(q)}`);
-  }
+/** Opens the command palette, from here or with Ctrl K (Cmd K) or / anywhere. */
+function PaletteButton() {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement;
+      const typing = target.closest("input, textarea, select, dialog");
+      const shortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
+      if (shortcut || (event.key === "/" && !typing)) {
+        event.preventDefault();
+        if (!target.closest("dialog")) setOpen(true);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   return (
-    <form role="search" onSubmit={onSubmit} className="relative w-full max-w-sm">
-      <Search
-        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3"
-        aria-hidden="true"
-      />
-      <input
-        name="q"
-        type="search"
-        aria-label="Find an order"
-        placeholder="Find an order or phone number"
-        className="h-10 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm placeholder:text-ink-3 focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand/30"
-      />
-    </form>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-keyshortcuts="Control+K Meta+K /"
+        className="flex h-10 w-full max-w-sm items-center gap-2.5 rounded-lg border border-line bg-surface px-3 text-left text-sm text-ink-3 transition-colors hover:border-line-strong"
+      >
+        <Search className="size-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate">Find an order or a page</span>
+        <span className="hidden gap-1 sm:flex" aria-hidden="true">
+          <Kbd>Ctrl</Kbd>
+          <Kbd>K</Kbd>
+        </span>
+      </button>
+      {open && <CommandPalette onClose={close} />}
+    </>
   );
 }
 
@@ -203,7 +175,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <Menu className="size-5" aria-hidden="true" />
           </button>
-          <OrderSearch />
+          <PaletteButton />
           <span className="ml-auto" />
           <ThemeToggle />
         </div>

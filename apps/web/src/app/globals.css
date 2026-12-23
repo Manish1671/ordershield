@@ -130,12 +130,20 @@
   --shadow-card: var(--shadow-card);
   --shadow-pop: var(--shadow-pop);
 
-  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-sans:
+    "Instrument Sans Variable", "Anek Devanagari Variable", ui-sans-serif, system-ui, "Segoe UI",
+    sans-serif;
   /* Anek Latin (Ek Type, Mumbai): headings, big numbers, and the shipping-label details. */
-  --font-display: "Anek Latin Variable", "Instrument Sans Variable", ui-sans-serif, sans-serif;
+  --font-display:
+    "Anek Latin Variable", "Anek Devanagari Variable", "Instrument Sans Variable", ui-sans-serif,
+    sans-serif;
 }
 
 @layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
   body {
     background: var(--bg);
     color: var(--ink);
@@ -154,6 +162,10 @@
   ::selection {
     background: var(--brand);
     color: #fff;
+  }
+  /* Devanagari has marks above and below the line, which tight headings would cut into. */
+  :lang(hi) h1 {
+    line-height: 1.3 !important;
   }
   dialog {
     margin: auto;
@@ -201,10 +213,89 @@
   animation: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
+/* A rubber stamp hitting the label. */
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    scale: 2.1;
+  }
+  55% {
+    opacity: 1;
+    scale: 0.94;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+@utility stamp-in {
+  animation: stamp 0.38s cubic-bezier(0.3, 0, 0.2, 1) 0.35s backwards;
+}
+
+/* Chart bars grow from the axis, once. */
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@utility grow-up {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+/* An order that arrived while the list was open. */
+@keyframes just-in {
+  from {
+    background-color: var(--brand-soft);
+  }
+}
+
+@utility just-in {
+  animation: just-in 4s ease-out;
+}
+
+@keyframes live {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@utility live-dot {
+  animation: live 2.4s ease-in-out infinite;
+}
+
+@keyframes palette {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+@utility palette-in {
+  animation: palette 0.16s ease-out;
+}
+
+/* The flow chart is drawn from left to right, like the orders in it. */
+@keyframes reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@utility flow-reveal {
+  animation: reveal 0.9s cubic-bezier(0.5, 0, 0.2, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

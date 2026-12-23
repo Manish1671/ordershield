@@ -1,6 +1,6 @@
 "use client";
 
-import type { OrderStatus, PaymentMethod, RiskBand, RiskReason } from "@ordershield/shared";
+import type { RiskReason } from "@ordershield/shared";
 import {
   Check,
   CreditCard,
@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { useState } from "react";
 import { PageHeader } from "../../../../components/page-header";
+import { RiskScore } from "../../../../components/risk-score";
 import {
   Badge,
   Button,
@@ -31,80 +32,13 @@ import {
   type Tone,
 } from "../../../../components/ui";
 import { count, dateTime, humanize, rupees } from "../../../../lib/format";
+import { isReviewable, type OrderDetail, orderName } from "../../../../lib/order-detail";
 import { journey, type StepState } from "../../../../lib/journey";
+import { describeEvent } from "../../../../lib/event-text";
+import { useToast } from "../../../../lib/toast";
+import { useReview } from "../../../../lib/use-review";
 import { useCanEdit } from "../../../../lib/session";
 import { send, useApi } from "../../../../lib/use-api";
-
-/** The fields of GET /orders/:id that this page shows. */
-interface OrderDetail {
-  id: string;
-  externalId: string;
-  orderNumber: string | null;
-  amountPaise: number;
-  paymentMethod: PaymentMethod;
-  status: OrderStatus;
-  placedAt: string;
-  store: { id: string; name: string; platform: string };
-  customer: { id: string; name: string | null; email: string | null; phoneE164: string };
-  shippingAddress: {
-    name: string | null;
-    line1: string;
-    line2: string | null;
-    landmark: string | null;
-    city: string;
-    state: string;
-    pincode: string;
-    qualityScore: number | null;
-  };
-  items: {
-    id: string;
-    sku: string | null;
-    name: string;
-    quantity: number;
-    unitPricePaise: number;
-  }[];
-  riskAssessments: {
-    id: string;
-    score: number;
-    band: RiskBand;
-    reasons: RiskReason[];
-    modelVersion: string;
-    createdAt: string;
-    features: Record<string, unknown> | null;
-  }[];
-  actions: {
-    id: string;
-    type: string;
-    status: string;
-    error: string | null;
-    createdAt: string;
-    executedAt: string | null;
-  }[];
-  verifications: {
-    id: string;
-    channel: string;
-    status: string;
-    requiresAddressFix: boolean;
-    prepaidDiscountPaise: number | null;
-    expiresAt: string;
-    remindersSent: number;
-    respondedAt: string | null;
-  }[];
-  events: { id: string; type: string; actorType: string; payload: unknown; createdAt: string }[];
-  outcome: { status: string; reason: string | null; source: string; occurredAt: string } | null;
-  payments: {
-    id: string;
-    provider: string;
-    status: string;
-    amountPaise: number;
-    discountPaise: number;
-    paidAt: string | null;
-  }[];
-  customerHistory: {
-    otherOrders: number;
-    outcomes: Partial<Record<"DELIVERED" | "RTO" | "CANCELLED", number>>;
-  };
-}
 
 const ACTION_TONE: Record<string, Tone> = {
   PENDING: "gray",
@@ -115,7 +49,7 @@ const ACTION_TONE: Record<string, Tone> = {
 };
 
 export function OrderDetailView({ id }: { id: string }) {
-  const { data: order, error, reload } = useApi<OrderDetail>(`/orders/${id}`);
+  const { data: order, error, reload } = useApi<OrderDetail>(`/orders/${id}`, { every: 8_000 });
   const canEdit = useCanEdit();
 
   if (!order) {
@@ -128,7 +62,6 @@ export function OrderDetailView({ id }: { id: string }) {
       </div>
     );
   }
-  const reviewable = order.status === "ON_HOLD" || order.status === "AWAITING_CUSTOMER";
   const shippable =
     order.status === "APPROVED" || order.status === "CONFIRMED" || order.status === "SHIPPED";
 
@@ -136,10 +69,10 @@ export function OrderDetailView({ id }: { id: string }) {
     <>
       <PageHeader
         back={{ href: "/orders", label: "Orders" }}
-        tabTitle={order.orderNumber ?? order.externalId}
+        tabTitle={orderName(order)}
         title={
           <span className="flex flex-wrap items-center gap-3">
-            {order.orderNumber ?? order.externalId}
+            {orderName(order)}
             <span className="font-sans tracking-normal">
               <StatusBadge status={order.outcome?.status ?? order.status} />
             </span>
@@ -149,7 +82,7 @@ export function OrderDetailView({ id }: { id: string }) {
       />
       <ErrorNote>{error}</ErrorNote>
       <Journey order={order} />
-      {reviewable && canEdit && <Review order={order} onDone={reload} />}
+      {isReviewable(order) && canEdit && <Review order={order} onDone={reload} />}
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="flex min-w-0 flex-col gap-5">
@@ -240,11 +173,7 @@ function useAction(onDone: () => void) {
 
 function Review({ order, onDone }: { order: OrderDetail; onDone: () => void }) {
   const [note, setNote] = useState("");
-  const { busy, error, run } = useAction(onDone);
-  const decide = (decision: "APPROVE" | "CANCEL") =>
-    void run(() =>
-      send(`/orders/${order.id}/review`, "POST", { decision, note: note || undefined }),
-    );
+  const { busy, error, decide } = useReview(onDone);
   return (
     <section className="mt-5 rounded-2xl bg-warn-soft p-5">
       <h2 className="font-semibold text-warn-ink">
@@ -263,10 +192,10 @@ function Review({ order, onDone }: { order: OrderDetail; onDone: () => void }) {
           placeholder="Add a note, e.g. called the customer"
           className={`${inputClass} min-w-56 flex-1`}
         />
-        <Button disabled={busy} onClick={() => decide("APPROVE")}>
+        <Button disabled={busy} onClick={() => void decide(order, "APPROVE", note)}>
           Approve and ship
         </Button>
-        <Button variant="danger" disabled={busy} onClick={() => decide("CANCEL")}>
+        <Button variant="danger" disabled={busy} onClick={() => void decide(order, "CANCEL", note)}>
           Cancel order
         </Button>
       </div>
@@ -278,18 +207,6 @@ function Review({ order, onDone }: { order: OrderDetail; onDone: () => void }) {
     </section>
   );
 }
-
-const BAND_COLOR: Record<RiskBand, string> = {
-  LOW: "var(--low)",
-  MEDIUM: "var(--medium)",
-  HIGH: "var(--high)",
-};
-/** Where a band starts on the 0-100 scale (services/risk scoring.py: LOW ≤ 34, MEDIUM ≤ 64). */
-const BAND_STARTS = [
-  { at: 0, label: "Low" },
-  { at: 35, label: "Medium" },
-  { at: 65, label: "High" },
-];
 
 function RiskCard({ order }: { order: OrderDetail }) {
   const risk = order.riskAssessments[0];
@@ -318,33 +235,7 @@ function RiskCard({ order }: { order: OrderDetail }) {
       title="Why this score"
       actions={<span className="text-[13px] text-ink-3">Scored by {risk.modelVersion}</span>}
     >
-      <div className="flex items-end gap-4">
-        <p className="display text-[4.5rem] leading-[0.8] tabular-nums">{risk.score}</p>
-        <p className="pb-0.5 text-sm">
-          <span className="block font-semibold">{humanize(risk.band)} risk</span>
-          <span className="text-ink-3">out of 100</span>
-        </p>
-      </div>
-      <div className="relative mt-5 h-2.5 rounded-full bg-track" aria-hidden="true">
-        <span
-          className="absolute inset-y-0 left-0 rounded-full"
-          style={{ width: `${Math.max(risk.score, 2)}%`, background: BAND_COLOR[risk.band] }}
-        />
-        {BAND_STARTS.slice(1).map((b) => (
-          <span
-            key={b.at}
-            className="absolute inset-y-0 w-0.5 bg-surface"
-            style={{ left: `${b.at}%` }}
-          />
-        ))}
-      </div>
-      <div className="relative mt-1.5 h-5 text-xs text-ink-3" aria-hidden="true">
-        {BAND_STARTS.map((b) => (
-          <span key={b.at} className="absolute" style={{ left: `${b.at}%` }}>
-            {b.label}
-          </span>
-        ))}
-      </div>
+      <RiskScore risk={risk} />
 
       {steps.length === 0 ? (
         <p className="mt-4 text-sm text-ink-3">No risk signals.</p>
@@ -486,8 +377,12 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 function Outcome({ order, onDone }: { order: OrderDetail; onDone: () => void }) {
   const { busy, error, run } = useAction(onDone);
+  const toast = useToast();
   const record = (status: "DELIVERED" | "RTO") =>
-    void run(() => send(`/orders/${order.id}/outcome`, "PUT", { status }));
+    void run(async () => {
+      await send(`/orders/${order.id}/outcome`, "PUT", { status });
+      toast(`${orderName(order)} marked as ${status === "RTO" ? "returned" : "delivered"}`);
+    });
   const now = order.outcome?.status;
   return (
     <Card
@@ -615,6 +510,7 @@ function History({ order }: { order: OrderDetail }) {
       <ol className="flex flex-col text-sm">
         {order.events.map((e, i) => {
           const type = e.type.toLowerCase();
+          const { title, detail } = describeEvent(e);
           const Icon = EVENT_ICONS.find(([p]) => type.includes(p))?.[1] ?? Package;
           return (
             <li key={e.id} className="relative flex gap-3 pb-5 last:pb-0">
@@ -628,11 +524,9 @@ function History({ order }: { order: OrderDetail }) {
                 <Icon className="size-4" aria-hidden="true" />
               </span>
               <div className="min-w-0 pt-0.5">
-                <p className="font-medium">{humanize(e.type)}</p>
-                <p className="break-words text-[13px] text-ink-3">
-                  {dateTime(e.createdAt)}, {humanize(e.actorType).toLowerCase()}
-                  {eventDetail(e.payload)}
-                </p>
+                <p className="font-medium">{title}</p>
+                {detail && <p className="break-words text-ink-2">{detail}</p>}
+                <p className="text-[13px] text-ink-3">{dateTime(e.createdAt)}</p>
               </div>
             </li>
           );
@@ -640,18 +534,4 @@ function History({ order }: { order: OrderDetail }) {
       </ol>
     </Card>
   );
-}
-
-/** A short, safe summary of an event payload (known keys only). */
-function eventDetail(payload: unknown): string {
-  if (!payload || typeof payload !== "object") return "";
-  const p = payload as Record<string, unknown>;
-  const parts: string[] = [];
-  if (typeof p.score === "number") parts.push(`score ${p.score}`);
-  if (typeof p.band === "string") parts.push(p.band.toLowerCase());
-  if (typeof p.decision === "string") parts.push(`decision ${humanize(p.decision).toLowerCase()}`);
-  if (typeof p.reason === "string") parts.push(p.reason);
-  if (typeof p.note === "string") parts.push(`“${p.note}”`);
-  if (typeof p.channel === "string") parts.push(humanize(p.channel).toLowerCase());
-  return parts.length ? `: ${parts.join(", ")}` : "";
 }

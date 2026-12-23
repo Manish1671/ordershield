@@ -9,14 +9,18 @@ online first.
 
 ![Dashboard overview with synthetic demo data](docs/images/overview.jpg)
 
-| Why was this order flagged?                            | What the customer sees                                                  |
-| ------------------------------------------------------ | ----------------------------------------------------------------------- |
-| ![Order page with risk reasons](docs/images/order.jpg) | ![Mobile page asking for a full address](docs/images/customer-page.jpg) |
+| Decide on held orders from the keyboard                      | What the customer sees, in English or Hindi                            |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| ![Orders list with a quick view](docs/images/quick-view.jpg) | ![Confirmed order on a phone, in Hindi](docs/images/customer-page.jpg) |
 
 The home page lets anyone change an order and watch its score. It uses the real rules engine and points
 recorded from the risk service:
 
 ![Home page with a live risk score demo](docs/images/landing.jpg)
+
+Further down, one parcel is followed from checkout to the door as you scroll:
+
+![A parcel being scored, with its reasons](docs/images/journey.jpg)
 
 > All data shown is **synthetic**, created by the included simulator. OrderShield has not run on a real
 > store yet.
@@ -57,6 +61,8 @@ flowchart LR
 - **Measured, then optimised.** Profiling found duplicated queries in the worker; removing them raised
   end-to-end throughput from 41 to 49 orders/s on a laptop. See [docs/performance.md](docs/performance.md).
 - **Observable.** Structured logs with request ids, Prometheus metrics and a Grafana dashboard.
+- **A dashboard built for daily use.** A flow chart of every order, a tile map of India, live updates,
+  a command palette (Ctrl K) and keyboard review. The charts are hand-written SVG with table views.
 - **Tested.** Over 200 automated tests, with integration tests running against real PostgreSQL and Redis.
 
 More in [docs/architecture.md](docs/architecture.md).

@@ -28,12 +28,16 @@ export class OrdersService {
       ...(query.paymentMethod ? { paymentMethod: query.paymentMethod } : {}),
       ...(query.riskBand ? { riskBand: query.riskBand } : {}),
       ...(query.storeId ? { storeId: query.storeId } : {}),
+      ...(query.state
+        ? { shippingAddress: { state: { equals: query.state, mode: "insensitive" } } }
+        : {}),
       ...(query.q
         ? {
             OR: [
               { orderNumber: { contains: query.q, mode: "insensitive" } },
               { externalId: { contains: query.q, mode: "insensitive" } },
               { customer: { phoneE164: { contains: query.q } } },
+              { customer: { name: { contains: query.q, mode: "insensitive" } } },
             ],
           }
         : {}),

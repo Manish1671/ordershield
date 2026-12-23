@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   type AnalyticsOverview,
   type DailyPoint,
+  type FlowRoute,
   istDay,
   ORDER_STATUSES,
   type OrderStatus,
@@ -42,6 +43,9 @@ export class AnalyticsService {
         placedAt: true,
         shippingAddress: { select: { state: true, pincode: true } },
         outcome: { select: { status: true } },
+        // Only whether there is one: did a rule hold the order, was the customer asked.
+        actions: { where: { type: "HOLD" }, select: { id: true }, take: 1 },
+        verifications: { where: { status: { not: "PENDING" } }, select: { id: true }, take: 1 },
       },
     });
   }
@@ -77,6 +81,7 @@ export class AnalyticsService {
       if (date <= istDay(to))
         daily.set(date, { date, total: 0, cod: 0, low: 0, medium: 0, high: 0 });
     }
+    const flow = new Map<string, FlowRoute>();
     let cod = 0;
     let amountPaise = 0;
     let codAmountPaise = 0;
@@ -105,6 +110,18 @@ export class AnalyticsService {
         if (o.riskBand === "HIGH") day.high += 1;
       }
       const outcome = o.outcome?.status;
+      const route = {
+        band: o.riskBand ?? ("UNSCORED" as const),
+        step: o.actions.length ? "HELD" : o.verifications.length ? "ASKED" : "CLEARED",
+        result:
+          outcome === "DELIVERED" || outcome === "RTO"
+            ? outcome
+            : o.status === "CANCELLED" || outcome === "CANCELLED"
+              ? "CANCELLED"
+              : "OPEN",
+      } satisfies Omit<FlowRoute, "orders">;
+      const key = Object.values(route).join();
+      flow.set(key, { ...route, orders: (flow.get(key)?.orders ?? 0) + 1 });
       if (outcome === "DELIVERED") {
         delivered += 1;
         if (isCod) codDelivered += 1;
@@ -173,6 +190,7 @@ export class AnalyticsService {
         formula:
           "Risky (medium/high) COD orders cancelled before shipping × your RTO cost per order",
       },
+      flow: [...flow.values()],
       daily: [...daily.values()],
     };
   }

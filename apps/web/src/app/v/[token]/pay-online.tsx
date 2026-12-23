@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "../../../components/ui";
 import { apiFetch } from "../../../lib/api";
 import { rupees } from "../../../lib/format";
+import { useText } from "../../../lib/language";
 
 interface RazorpayResponse {
   razorpay_payment_id: string;
@@ -40,8 +41,10 @@ export function PayOnline(props: {
   orderAmountPaise: number;
   discountPaise: number;
   onDone: (res: Response) => Promise<void>;
-  onError: (message: string) => void;
+  /** With null when the payment itself failed. */
+  onError: (message: string | null) => void;
 }) {
+  const t = useText();
   const [busy, setBusy] = useState(false);
   const [mock, setMock] = useState<PaymentIntentView | null>(null);
 
@@ -96,8 +99,7 @@ export function PayOnline(props: {
     setMock(null);
     setBusy(false);
     if (res) await props.onDone(res);
-    if (outcome === "failure")
-      props.onError("Payment failed. You can try again or pay on delivery.");
+    if (outcome === "failure") props.onError(null);
   }
 
   const payable = props.orderAmountPaise - props.discountPaise;
@@ -117,15 +119,13 @@ export function PayOnline(props: {
   }
   return (
     <div className="rounded-2xl bg-brand-soft p-5">
-      <p className="font-semibold text-brand-ink">
-        Pay online and save {rupees(props.discountPaise)}
-      </p>
+      <p className="font-semibold text-brand-ink">{t.payAndSave(props.discountPaise)}</p>
       <p className="mt-1.5 flex items-baseline gap-2.5">
         <span className="display text-4xl leading-none tabular-nums">{rupees(payable)}</span>
         <s className="tabular-nums text-ink-3">{rupees(props.orderAmountPaise)}</s>
       </p>
       <Button size="lg" disabled={busy} onClick={() => void start()} className="mt-4 h-14 w-full">
-        {busy ? "Opening checkout…" : `Pay ${rupees(payable)} now`}
+        {busy ? t.opening : t.payNow(payable)}
       </Button>
     </div>
   );

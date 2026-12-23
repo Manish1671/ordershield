@@ -8,15 +8,11 @@ import type {
 import { ArrowRight, CheckCircle2, Map, Store } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
-import {
-  BarList,
-  DailyChart,
-  PincodeHeatmap,
-  RiskMix,
-  Sparkline,
-  TableToggle,
-} from "../../../components/charts";
+import { BarList, DailyChart, Sparkline, TableToggle } from "../../../components/charts";
+import { FlowChart } from "../../../components/flow-chart";
 import { PageHeader } from "../../../components/page-header";
+import { RiskMap } from "../../../components/risk-map";
+import { Tween } from "../../../components/tween";
 import {
   buttonClass,
   Card,
@@ -33,7 +29,7 @@ const RANGES = [7, 30, 90].map((d) => ({ value: d, label: `${d} days` }));
 
 export default function OverviewPage() {
   const [days, setDays] = useState(30);
-  const overview = useApi<AnalyticsOverview>(`/analytics/overview?days=${days}`);
+  const overview = useApi<AnalyticsOverview>(`/analytics/overview?days=${days}`, { every: 30_000 });
   const heatmap = useApi<Heatmap>(`/analytics/pincodes?days=${days}`);
   const o = overview.data;
 
@@ -68,47 +64,61 @@ export default function OverviewPage() {
         >
           <KeyNumbers o={o} />
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-            <OrdersPerDay o={o} />
+            <EveryOrder o={o} />
             <WaitingForYou total={o.statuses.ON_HOLD} />
           </div>
-          <div className="grid gap-5 lg:grid-cols-3">
-            <Card title="Risk mix" description="How this period's orders scored">
-              <RiskMix counts={o.riskBands} total={o.orders.total} />
-            </Card>
-            <Card
-              title="Customer replies"
-              description={`${count(o.verification.sent)} customers asked`}
-            >
-              <BarList
-                total={o.verification.sent}
-                items={[
-                  { label: "Confirmed", value: o.verification.confirmed },
-                  { label: "Fixed their address", value: o.verification.addressUpdated },
-                  { label: "Cancelled", value: o.verification.cancelled },
-                  { label: "No reply in time", value: o.verification.expired },
-                  { label: "Still waiting", value: o.verification.open },
-                ]}
-              />
-            </Card>
-            <Prepaid o={o} />
-          </div>
-          <Savings o={o} />
           <Card
             title="Where risk comes from"
-            description="PIN regions in this period, busiest states first"
+            description="Orders in this period, by delivery address"
           >
             {heatmap.data && heatmap.data.regions.length > 0 ? (
-              <PincodeHeatmap regions={heatmap.data.regions} />
+              <RiskMap regions={heatmap.data.regions} />
             ) : heatmap.loading ? (
-              <Skeleton className="h-48" />
+              <Skeleton className="h-96" />
             ) : (
               <Empty icon={Map} title="No regions yet" />
             )}
             <ErrorNote>{heatmap.error}</ErrorNote>
           </Card>
+          <Savings o={o} />
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <OrdersPerDay o={o} />
+            <div className="flex flex-col gap-5">
+              <Card
+                title="Customer replies"
+                description={`${count(o.verification.sent)} customers asked`}
+              >
+                <BarList
+                  total={o.verification.sent}
+                  items={[
+                    { label: "Confirmed", value: o.verification.confirmed },
+                    { label: "Fixed their address", value: o.verification.addressUpdated },
+                    { label: "Cancelled", value: o.verification.cancelled },
+                    { label: "No reply in time", value: o.verification.expired },
+                    { label: "Still waiting", value: o.verification.open },
+                  ]}
+                />
+              </Card>
+              <Prepaid o={o} />
+            </div>
+          </div>
         </div>
       )}
     </>
+  );
+}
+
+/** Where each order in the period went, from its score to its delivery. */
+function EveryOrder({ o }: { o: AnalyticsOverview }) {
+  const [table, setTable] = useState(false);
+  return (
+    <Card
+      title="Where every order went"
+      description="From its score to the customer's door"
+      actions={<TableToggle table={table} onChange={setTable} />}
+    >
+      <FlowChart routes={o.flow} table={table} />
+    </Card>
   );
 }
 
@@ -121,25 +131,25 @@ function KeyNumbers({ o }: { o: AnalyticsOverview }) {
     >
       <KeyNumber
         label="Orders"
-        value={count(o.orders.total)}
+        value={<Tween value={o.orders.total} format={whole} />}
         note={`${rupees(o.orders.amountPaise)}, ${percent(o.orders.cod / o.orders.total)} COD`}
         trend={<Sparkline values={o.daily.map((d) => d.total)} />}
       />
       <KeyNumber
         label="High risk"
-        value={count(o.riskBands.HIGH)}
+        value={<Tween value={o.riskBands.HIGH} format={whole} />}
         note={`${percent(o.riskBands.HIGH / o.orders.total)} of orders`}
         trend={<Sparkline values={o.daily.map((d) => d.high)} color="var(--high)" />}
       />
       <KeyNumber
         label="Customers who replied"
-        value={percent(verification.responseRate)}
+        value={<Share value={verification.responseRate} />}
         note={`${count(verification.sent)} asked, ${verification.open} still waiting`}
         trend={<Meter value={verification.responseRate} color="var(--brand)" />}
       />
       <KeyNumber
         label="Returned to origin"
-        value={percent(outcomes.rtoRate, 1)}
+        value={<Share value={outcomes.rtoRate} digits={1} />}
         note={
           outcomes.rtoRate === null
             ? "No deliveries or returns recorded yet"
@@ -151,7 +161,14 @@ function KeyNumbers({ o }: { o: AnalyticsOverview }) {
   );
 }
 
-function KeyNumber(props: { label: string; value: string; note: string; trend: ReactNode }) {
+const whole = (n: number) => count(Math.round(n));
+
+function Share({ value, digits = 0 }: { value: number | null; digits?: number }) {
+  if (value === null) return "–";
+  return <Tween value={value} format={(n) => percent(n, digits)} />;
+}
+
+function KeyNumber(props: { label: string; value: ReactNode; note: string; trend: ReactNode }) {
   return (
     <div className="flex flex-col bg-surface p-4 sm:p-5">
       <p className="text-sm text-ink-2">{props.label}</p>
@@ -168,7 +185,7 @@ function Meter({ value, color }: { value: number | null; color: string }) {
   return (
     <span className="block h-1.5 w-full rounded-full bg-track" aria-hidden="true">
       <span
-        className="block h-full rounded-full"
+        className="block h-full rounded-full transition-[width] duration-500"
         style={{ width: `${(value ?? 0) * 100}%`, background: color }}
       />
     </span>
@@ -186,7 +203,9 @@ function OrdersPerDay({ o }: { o: AnalyticsOverview }) {
 
 /** Orders on hold: the only ones that need a person. */
 function WaitingForYou({ total }: { total: number }) {
-  const { data, loading } = useApi<OrderListResponse>("/orders?status=ON_HOLD&limit=6");
+  const { data, loading } = useApi<OrderListResponse>("/orders?status=ON_HOLD&limit=6", {
+    every: 15_000,
+  });
   const items = data?.items ?? [];
   return (
     <Card

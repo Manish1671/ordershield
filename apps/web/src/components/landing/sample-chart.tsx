@@ -1,7 +1,8 @@
 "use client";
 
-import type { DailyPoint } from "@ordershield/shared";
-import { DailyChart, RiskMix } from "../charts";
+import type { DailyPoint, FlowRoute } from "@ordershield/shared";
+import { DailyChart } from "../charts";
+import { FlowChart } from "../flow-chart";
 import { Card } from "../ui";
 
 /** Made-up daily orders, labelled as sample data wherever they are shown. */
@@ -19,19 +20,28 @@ const POINTS: DailyPoint[] = Array.from({ length: 28 }, (_, i) => {
   };
 });
 
-const sum = (key: "low" | "medium" | "high" | "total") => POINTS.reduce((n, p) => n + p[key], 0);
+const FLOW: FlowRoute[] = [
+  { band: "LOW", step: "CLEARED", result: "DELIVERED", orders: 640 },
+  { band: "LOW", step: "CLEARED", result: "OPEN", orders: 180 },
+  { band: "LOW", step: "CLEARED", result: "RTO", orders: 45 },
+  { band: "MEDIUM", step: "ASKED", result: "DELIVERED", orders: 235 },
+  { band: "MEDIUM", step: "ASKED", result: "OPEN", orders: 70 },
+  { band: "MEDIUM", step: "ASKED", result: "CANCELLED", orders: 85 },
+  { band: "MEDIUM", step: "ASKED", result: "RTO", orders: 40 },
+  { band: "HIGH", step: "HELD", result: "DELIVERED", orders: 40 },
+  { band: "HIGH", step: "HELD", result: "OPEN", orders: 25 },
+  { band: "HIGH", step: "HELD", result: "CANCELLED", orders: 95 },
+  { band: "HIGH", step: "HELD", result: "RTO", orders: 20 },
+];
 
 export function SampleChart() {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <Card title="Where every order went" description="Sample data">
+        <FlowChart routes={FLOW} />
+      </Card>
       <Card title="Orders per day" description="Sample data">
         <DailyChart points={POINTS} />
-      </Card>
-      <Card title="Risk mix" description="Sample data">
-        <RiskMix
-          counts={{ LOW: sum("low"), MEDIUM: sum("medium"), HIGH: sum("high") }}
-          total={sum("total")}
-        />
       </Card>
     </div>
   );

@@ -124,6 +124,8 @@ describe("store webhooks: order ingestion", () => {
     });
     const search = await a.agent.get("/orders?q=A-77").expect(200);
     expect(search.body.items).toHaveLength(1);
+    const byName = await a.agent.get("/orders?q=asha").expect(200);
+    expect(byName.body.items).toHaveLength(1);
 
     const detail = await a.agent.get(`/orders/${body.orderId}`).expect(200);
     expect(detail.body.items).toHaveLength(1);

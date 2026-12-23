@@ -11,6 +11,7 @@ import { PackageSearch, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { OrderKeys, OrderPanel } from "../../../components/order-panel";
 import { PageHeader } from "../../../components/page-header";
 import {
   Button,
@@ -23,9 +24,13 @@ import {
   StatusBadge,
 } from "../../../components/ui";
 import { dateTime, humanize, rupees } from "../../../lib/format";
+import { orderName } from "../../../lib/order-detail";
+import { replaceQuery } from "../../../lib/replace-query";
 import { send, useApi } from "../../../lib/use-api";
+import { useHotkeys } from "../../../lib/use-hotkeys";
+import { useMedia } from "../../../lib/use-media";
 
-const FILTERS = ["status", "riskBand", "paymentMethod", "q"] as const;
+const FILTERS = ["status", "riskBand", "paymentMethod", "state", "q"] as const;
 type Filter = (typeof FILTERS)[number];
 
 function OrdersTable() {
@@ -39,12 +44,17 @@ function OrdersTable() {
   const queryString = query.toString();
   const search = params.get("q");
 
-  const first = useApi<OrderListResponse>(`/orders?${queryString}`);
+  /** Orders that arrive after this moment are highlighted once. */
+  const [openedAt] = useState(() => new Date().toISOString());
   /** Pages after the first, for the filters they were loaded with. */
   const [more, setMore] = useState<OrderListResponse & { key: string }>();
   const [moreError, setMoreError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const extra = more?.key === queryString ? more : undefined;
+  // Live until older pages are loaded: refreshing only the first page would then leave gaps.
+  const first = useApi<OrderListResponse>(`/orders?${queryString}`, {
+    every: extra ? undefined : 10_000,
+  });
   const items = [...(first.data?.items ?? []), ...(extra?.items ?? [])];
   const cursor = extra ? extra.nextCursor : first.data?.nextCursor;
   const loading = first.loading;
@@ -69,15 +79,47 @@ function OrdersTable() {
     }
   }
 
+  // The quick view needs room beside the list; on smaller screens a row opens the full page.
+  const wide = useMedia("(min-width: 80rem)");
+  const [picked, setPicked] = useState<string | null>(null);
+  const open = wide ? picked : null;
+  const at = items.findIndex((o) => o.id === open);
+
+  function show(i: number) {
+    const next = items[i];
+    if (!next) return;
+    setPicked(next.id);
+    document.getElementById(`order-${next.id}`)?.scrollIntoView({ block: "nearest" });
+  }
+  const down = () => show(at + 1);
+  const up = () => show(Math.max(0, at - 1));
+  useHotkeys(
+    {
+      j: down,
+      k: up,
+      ArrowDown: open ? down : undefined,
+      ArrowUp: open ? up : undefined,
+      Enter: open ? () => router.push(`/orders/${open}`) : undefined,
+      Escape: open ? () => setPicked(null) : undefined,
+    },
+    wide,
+  );
+
+  /** After a decision, a list of orders waiting for one moves on to the next. */
+  function onReviewed() {
+    if (params.get("status")) setPicked((items[at + 1] ?? items[at - 1])?.id ?? null);
+    first.reload();
+  }
+
   function setFilter(key: Filter, value: string) {
     const next = new URLSearchParams(queryString);
     if (value) next.set(key, value);
     else next.delete(key);
-    router.replace(`/orders${next.size ? `?${next.toString()}` : ""}`);
+    replaceQuery(`/orders${next.size ? `?${next.toString()}` : ""}`);
   }
 
   const select = (
-    key: Exclude<Filter, "q">,
+    key: Exclude<Filter, "q" | "state">,
     label: string,
     options: readonly string[],
     all: string,
@@ -86,7 +128,7 @@ function OrdersTable() {
       aria-label={label}
       value={params.get(key) ?? ""}
       onChange={(e) => setFilter(key, e.target.value)}
-      className={params.get(key) ? "border-brand bg-brand-soft font-medium text-brand-ink" : ""}
+      className={params.get(key) ? "border-brand! bg-brand-soft! font-medium text-brand-ink!" : ""}
     >
       <option value="">{all}</option>
       {options.map((o) => (
@@ -103,6 +145,16 @@ function OrdersTable() {
         {select("status", "Status", ORDER_STATUSES, "Any status")}
         {select("riskBand", "Risk", RISK_BANDS, "Any risk")}
         {select("paymentMethod", "Payment", PAYMENT_METHODS, "COD and prepaid")}
+        {params.get("state") && (
+          <button
+            type="button"
+            onClick={() => setFilter("state", "")}
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand-soft px-3 text-sm font-medium text-brand-ink"
+          >
+            Going to {params.get("state")}
+            <X className="size-4" aria-label="Clear state" />
+          </button>
+        )}
         {search && (
           <button
             type="button"
@@ -114,10 +166,12 @@ function OrdersTable() {
           </button>
         )}
         {queryString && (
-          <Button variant="ghost" onClick={() => router.replace("/orders")}>
+          <Button variant="ghost" onClick={() => replaceQuery("/orders")}>
             Clear all
           </Button>
         )}
+        <span className="ml-auto" />
+        <OrderKeys open={open !== null} />
       </div>
       <ErrorNote>{error}</ErrorNote>
 
@@ -143,14 +197,16 @@ function OrdersTable() {
           )}
         </Card>
       ) : (
-        <div className={`transition-opacity ${loading ? "opacity-60" : ""}`}>
-          <Card flush className="hidden overflow-hidden md:block">
+        <div
+          className={`transition-opacity ${loading && !open ? "opacity-60" : ""} ${open ? "grid grid-cols-[minmax(0,1fr)_23rem] items-start gap-5" : ""}`}
+        >
+          <Card flush className="hidden overflow-clip md:block">
             <table className="w-full text-sm">
               <thead className="border-b border-line bg-inset text-left text-[13px] text-ink-3">
                 <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-medium">
                   <th>Order</th>
                   <th>Customer</th>
-                  <th className="hidden xl:table-cell">Ship to</th>
+                  <th className={open ? "hidden" : "hidden xl:table-cell"}>Ship to</th>
                   <th className="text-right">Amount</th>
                   <th>Risk</th>
                   <th>Status</th>
@@ -158,9 +214,14 @@ function OrdersTable() {
               </thead>
               <tbody className="divide-y divide-line">
                 {items.map((o) => (
-                  <tr key={o.id} className="relative hover:bg-inset [&>td]:px-4 [&>td]:py-3">
+                  <tr
+                    key={o.id}
+                    id={`order-${o.id}`}
+                    aria-current={o.id === open || undefined}
+                    className={`relative scroll-mb-6 scroll-mt-24 [&>td]:px-4 [&>td]:py-3 ${o.id === open ? "bg-brand-soft" : "hover:bg-inset"} ${o.createdAt > openedAt ? "just-in" : ""}`}
+                  >
                     <td>
-                      <OrderLink order={o} />
+                      <OrderLink order={o} onQuickView={wide ? () => setPicked(o.id) : undefined} />
                       <div className="whitespace-nowrap text-[13px] text-ink-3">
                         {dateTime(o.placedAt)}
                       </div>
@@ -171,7 +232,7 @@ function OrdersTable() {
                         {o.customer.phoneE164}
                       </div>
                     </td>
-                    <td className="hidden xl:table-cell">
+                    <td className={open ? "hidden" : "hidden xl:table-cell"}>
                       <div>{o.city}</div>
                       <div className="text-[13px] tabular-nums text-ink-3">{o.pincode}</div>
                     </td>
@@ -190,6 +251,14 @@ function OrdersTable() {
               </tbody>
             </table>
           </Card>
+          {open && (
+            <aside
+              aria-label="Quick view"
+              className="rise-in sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl border border-line bg-surface shadow-card"
+            >
+              <OrderPanel id={open} onClose={() => setPicked(null)} onReviewed={onReviewed} />
+            </aside>
+          )}
           <ul className="flex flex-col gap-3 md:hidden">
             {items.map((o) => (
               <li
@@ -234,11 +303,19 @@ function OrdersTable() {
 
 const payment = (o: OrderListItem) => (o.paymentMethod === "COD" ? "COD" : "Prepaid");
 
-/** The link covers its whole row or card. */
-function OrderLink({ order }: { order: OrderListItem }) {
+/** The link covers its whole row or card. A plain click opens the quick view where there is one. */
+function OrderLink(props: { order: OrderListItem; onQuickView?: () => void }) {
   return (
-    <Link href={`/orders/${order.id}`} className="font-medium after:absolute after:inset-0">
-      {order.orderNumber ?? order.externalId}
+    <Link
+      href={`/orders/${props.order.id}`}
+      onClick={(e) => {
+        if (!props.onQuickView || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        props.onQuickView();
+      }}
+      className="font-medium after:absolute after:inset-0"
+    >
+      {orderName(props.order)}
     </Link>
   );
 }
@@ -253,7 +330,13 @@ export default function OrdersPage() {
     <>
       <PageHeader
         title="Orders"
-        subtitle="Newest first. Open one to see why it scored the way it did."
+        subtitle="Newest first. Pick one to see why it scored the way it did."
+        actions={
+          <span className="inline-flex items-center gap-2 text-[13px] text-ink-3">
+            <span aria-hidden="true" className="live-dot size-2 rounded-full bg-low" />
+            New orders appear by themselves
+          </span>
+        }
       />
       <Suspense>
         <OrdersTable />

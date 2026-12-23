@@ -2,6 +2,25 @@
 
 ## Done
 
+### Frontend, second pass (2026-12-23)
+
+- **Home page:** one parcel, drawn with CSS 3D, is followed from checkout to the door while scrolling.
+  Its scores come from the same demo rules as the hero.
+- **Overview:** a flow chart of every order (score, what happened, where it is now; `flow` in
+  `/analytics/overview`), a tile map of India with PIN regions and a ranking, and live refresh.
+- **Orders:** quick view beside the list, keyboard control (J, K, A, X, Enter, Esc), new orders appear
+  by themselves, and a filter by state. Search also finds customer names.
+- **Everywhere:** command palette (Ctrl K or /), toasts after decisions, history in plain words.
+- **Messages:** conversations shown as they look on the customer's phone, with the answer.
+- **Customer page:** Hindi and English, and a stamped parcel once the order is confirmed or paid.
+- **Fixed on the way:** the browser tab lost its title when a filter changed. The faces of the 3D box
+  showed gaps in one headless Chrome render of the home page; the cause was not pinned down, but the
+  box is now drawn at one fixed size and scaled as a whole, and the same render is clean.
+- Verified: 255 tests, lint, typecheck and the production image pass. Checked in a browser: every
+  dashboard page at desktop width; home, orders, messages, order and customer pages at phone width;
+  dark mode on the home, sign-in, overview and order pages; reduced motion on the home page; a live
+  order arriving; approving from the keyboard; confirming an order in Hindi.
+
 ### Frontend redesign (2026-12-23)
 
 - **Design system:** colour tokens for light and dark mode in `globals.css`, self-hosted fonts (Anek
@@ -248,6 +267,10 @@ running at a low rate, record a short demo video.
 
 ## Known issues
 
+- Live updates are polling (8 to 30 seconds), not a push connection.
+- The messages sent to customers are still English only; just the page behind the link has Hindi. The
+  Hindi text has not been reviewed by a professional translator.
+
 - `lib/score-demo.fixture.json` is a recording: nothing fails if the risk service's points change.
 
 - One Docker image is built for all Node apps (includes every app's build output); fine for local
@@ -332,3 +355,5 @@ running at a low rate, record a short demo video.
 | 2026-12-23 | Monitoring behind a compose profile                                           | Everyday development does not need two more containers.                                                                  |
 | 2026-12-23 | Row-level security still deferred                                             | The Prisma extension and composite FKs are tested; RLS needs a transaction per query.                                    |
 | 2026-12-23 | Concurrent 401s share one session refresh (in-flight promise + Web Lock)      | Refresh tokens are single use and reuse revokes the session, so tabs and parallel requests must not race.                |
+| 2026-12-23 | India shown as a tile map, not outlines                                       | Small states and union territories stay readable, and there is no boundary file to license.                              |
+| 2026-12-23 | Charts and animation without a library                                        | They are few and specific; plain SVG and CSS keep the bundle small and follow the theme tokens.                          |

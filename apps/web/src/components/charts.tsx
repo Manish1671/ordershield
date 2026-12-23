@@ -1,9 +1,9 @@
 "use client";
 
-import type { DailyPoint, PincodeRegion, RiskModelInfo } from "@ordershield/shared";
+import type { DailyPoint, RiskModelInfo } from "@ordershield/shared";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { count, percent, shortDate } from "../lib/format";
-import { niceTicks, shade } from "../lib/scale";
+import { niceTicks } from "../lib/scale";
 import { Segmented } from "./ui";
 
 const BANDS = [
@@ -14,7 +14,7 @@ const BANDS = [
 ] as const;
 
 /** Width of an element in pixels, so charts draw at real size instead of being stretched. */
-function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
+export function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -39,7 +39,7 @@ function Tooltip(props: { x: number; y: number; width: number; children: ReactNo
   );
 }
 
-function Swatch({ color }: { color: string }) {
+export function Swatch({ color }: { color: string }) {
   return (
     <span
       aria-hidden="true"
@@ -187,6 +187,8 @@ export function DailyChart({ points, table = false }: { points: DailyPoint[]; ta
                       <path
                         key={b.key}
                         fill={b.color}
+                        className="grow-up"
+                        style={{ animationDelay: `${Math.min(i * 12, 400)}ms` }}
                         d={`M${x},${base + h}V${base + radius}q0,${-radius} ${radius},${-radius}h${bar - 2 * radius}q${radius},0 ${radius},${radius}V${base + h}Z`}
                       />
                     );
@@ -231,42 +233,6 @@ export function DailyChart({ points, table = false }: { points: DailyPoint[]; ta
           </span>
         ))}
       </p>
-    </div>
-  );
-}
-
-/** One bar for the whole, split by risk band, with the exact counts listed under it. */
-export function RiskMix({ counts, total }: { counts: Record<string, number>; total: number }) {
-  const parts = BANDS.map((b) => ({ ...b, n: counts[b.key.toUpperCase()] ?? 0 })).filter(
-    (b) => b.key !== "unscored" || b.n > 0,
-  );
-  return (
-    <div>
-      <div className="flex h-3 gap-0.5" aria-hidden="true">
-        {parts
-          .filter((p) => p.n > 0)
-          .map((p) => (
-            <span
-              key={p.key}
-              className="min-w-1 first:rounded-l-full last:rounded-r-full"
-              style={{ flexGrow: p.n, flexBasis: 0, background: p.color }}
-            />
-          ))}
-      </div>
-      <dl className="mt-4 flex flex-col gap-2 text-sm">
-        {parts.map((p) => (
-          <div key={p.key} className="flex items-center gap-2">
-            <Swatch color={p.color} />
-            <dt className="text-ink-2">{p.label}</dt>
-            <dd className="ml-auto tabular-nums">
-              <span className="font-medium">{count(p.n)}</span>
-              <span className="ml-2 inline-block w-10 text-right text-ink-3">
-                {percent(total ? p.n / total : null)}
-              </span>
-            </dd>
-          </div>
-        ))}
-      </dl>
     </div>
   );
 }
@@ -326,116 +292,6 @@ export function Sparkline({
         vectorEffect="non-scaling-stroke"
       />
     </svg>
-  );
-}
-
-type HeatMetric = "highRisk" | "rtoRate" | "orders";
-
-/** Fewer delivered or returned orders than this and a region's RTO rate is mostly noise. */
-const MIN_OUTCOMES = 5;
-
-const HEAT: Record<HeatMetric, { label: string; value: (r: PincodeRegion) => number | null }> = {
-  highRisk: { label: "High-risk share", value: (r) => (r.orders ? r.highRisk / r.orders : null) },
-  rtoRate: {
-    label: "RTO rate",
-    value: (r) => (r.delivered + r.rto >= MIN_OUTCOMES ? r.rtoRate : null),
-  },
-  orders: { label: "Orders", value: (r) => r.orders },
-};
-
-/**
- * One tile per 3-digit PIN region, grouped by state and shaded by the chosen measure. Regions
- * without enough data are hatched rather than shaded as zero.
- */
-export function PincodeHeatmap({ regions }: { regions: PincodeRegion[] }) {
-  const [metric, setMetric] = useState<HeatMetric>("highRisk");
-  const [active, setActive] = useState<PincodeRegion | null>(null);
-  const { value } = HEAT[metric];
-  const show = (v: number) => (metric === "orders" ? count(v) : percent(v));
-  const max = Math.max(...regions.map((r) => value(r) ?? 0), 0);
-
-  const byState = new Map<string, PincodeRegion[]>();
-  for (const r of regions) byState.set(r.state, [...(byState.get(r.state) ?? []), r]);
-  const volume = (list: PincodeRegion[]) => list.reduce((n, r) => n + r.orders, 0);
-  const states = [...byState.entries()].sort((a, b) => volume(b[1]) - volume(a[1]));
-
-  return (
-    <div>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <Segmented
-          label="Shade regions by"
-          value={metric}
-          options={(Object.keys(HEAT) as HeatMetric[]).map((m) => ({
-            value: m,
-            label: HEAT[m].label,
-          }))}
-          onChange={setMetric}
-        />
-        <p className="flex items-center gap-2 text-xs tabular-nums text-ink-3">
-          {metric === "orders" ? "0" : "0%"}
-          <span className="flex" aria-hidden="true">
-            {[1, 2, 3, 4, 5].map((s) => (
-              <span key={s} className="h-3 w-6" style={{ background: `var(--heat-${s})` }} />
-            ))}
-          </span>
-          {show(max)}
-        </p>
-      </div>
-      <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {states.map(([state, list]) => (
-          <div key={state}>
-            <p className="mb-1.5 flex justify-between text-[13px]">
-              <span className="font-medium">{state}</span>
-              <span className="tabular-nums text-ink-3">{count(volume(list))} orders</span>
-            </p>
-            <div className="flex flex-wrap gap-1">
-              {list.map((r) => {
-                const v = value(r);
-                const step = v === null ? 0 : shade(v, max);
-                return (
-                  <button
-                    key={r.prefix}
-                    type="button"
-                    onMouseEnter={() => setActive(r)}
-                    onFocus={() => setActive(r)}
-                    aria-label={`PIN ${r.prefix}, ${HEAT[metric].label}: ${v === null ? "not enough data" : show(v)}`}
-                    className={`label-type flex h-12 w-[3.4rem] flex-col items-center justify-center rounded-md leading-none tabular-nums ${step ? "" : "hatched text-ink-3"} ${active === r ? "outline-2 outline-offset-1 outline-ink" : ""}`}
-                    style={
-                      step
-                        ? {
-                            background: `var(--heat-${step})`,
-                            color: step > 3 ? "var(--heat-ink-high)" : "var(--heat-ink-low)",
-                          }
-                        : undefined
-                    }
-                  >
-                    <span className="text-xs">{r.prefix}</span>
-                    <span className="mt-1 text-[15px]">{v === null ? "–" : show(v)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-      <p className="mt-5 rounded-xl bg-inset px-4 py-3 text-sm text-ink-2" aria-live="polite">
-        {active ? (
-          <>
-            <span className="font-medium text-ink">
-              PIN {active.prefix}xxx, {active.state}.
-            </span>{" "}
-            {count(active.orders)} orders, {active.highRisk} high risk.{" "}
-            {active.delivered + active.rto > 0
-              ? `${active.rto} of ${active.rto + active.delivered} shipped orders came back (${percent(active.rtoRate)}).`
-              : "No deliveries or returns recorded yet."}
-          </>
-        ) : metric === "rtoRate" ? (
-          `Hatched regions have fewer than ${MIN_OUTCOMES} delivered or returned orders. Point at a region for its numbers.`
-        ) : (
-          "Each tile is a PIN region: every code starting with those three digits. Point at one for its numbers."
-        )}
-      </p>
-    </div>
   );
 }
 

@@ -12,10 +12,12 @@ export function ParcelLabel(props: {
   pin: string;
   payment: "COD" | "PREPAID";
   amount: string;
+  /** Stuck on a box: small corners and no shadow of its own. */
+  onBox?: boolean;
 }) {
   return (
     <div
-      className="overflow-hidden rounded-xl bg-white text-[#121a2f] shadow-pop"
+      className={`overflow-hidden bg-white text-[#121a2f] ${props.onBox ? "rounded-md" : "rounded-xl shadow-pop"}`}
       style={{ ["--line-strong" as string]: "#8d97ad" }}
     >
       <div className="flex items-stretch border-b-2 border-[#121a2f]">

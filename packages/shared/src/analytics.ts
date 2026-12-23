@@ -26,6 +26,22 @@ export interface DailyPoint {
   high: number;
 }
 
+/** What OrderShield did with an order after scoring it. */
+export const FLOW_STEPS = ["CLEARED", "ASKED", "HELD"] as const;
+export type FlowStep = (typeof FLOW_STEPS)[number];
+
+/** Where the order is now. OPEN: not cancelled, and no delivery or return recorded yet. */
+export const FLOW_RESULTS = ["DELIVERED", "OPEN", "CANCELLED", "RTO"] as const;
+export type FlowResult = (typeof FLOW_RESULTS)[number];
+
+/** Orders in the window that took the same route: risk band, then step, then result. */
+export interface FlowRoute {
+  band: "LOW" | "MEDIUM" | "HIGH" | "UNSCORED";
+  step: FlowStep;
+  result: FlowResult;
+  orders: number;
+}
+
 export interface AnalyticsOverview {
   range: { from: string; to: string; days: number };
   orders: {
@@ -74,6 +90,8 @@ export interface AnalyticsOverview {
     estimatedPaise: number | null;
     formula: string;
   };
+  /** Every order in the window, counted once. */
+  flow: FlowRoute[];
   daily: DailyPoint[];
 }
 

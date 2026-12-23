@@ -97,9 +97,26 @@ describe("analytics and merchant review", () => {
     expect(res.body.verification.responseRate).toBeNull();
     expect(res.body.daily.reduce((n: number, d: { total: number }) => n + d.total, 0)).toBe(4);
 
+    // Every order appears in exactly one route: band, what was done, where it is now.
+    expect(res.body.flow).toHaveLength(4);
+    expect(res.body.flow).toEqual(
+      expect.arrayContaining([
+        { band: "HIGH", step: "CLEARED", result: "CANCELLED", orders: 1 },
+        { band: "MEDIUM", step: "CLEARED", result: "RTO", orders: 1 },
+        { band: "LOW", step: "CLEARED", result: "OPEN", orders: 1 },
+        { band: "LOW", step: "CLEARED", result: "DELIVERED", orders: 1 },
+      ]),
+    );
+
     await b.agent.patch("/settings").send({ rtoCostRupees: 180 }).expect(200);
     const after = await b.agent.get("/analytics/overview?days=7").expect(200);
     expect(after.body.savings.estimatedPaise).toBe(18_000);
+  });
+
+  it("lists the orders going to one state", async () => {
+    const b = await seeded();
+    const { body } = await b.agent.get("/orders?state=Bihar").expect(200);
+    expect(body.items.map((o: { id: string }) => o.id).sort()).toEqual(b.ids.slice(0, 2).sort());
   });
 
   it("pincode regions group by the first three PIN digits", async () => {

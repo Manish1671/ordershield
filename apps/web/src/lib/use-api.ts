@@ -16,8 +16,11 @@ interface Result<T> {
   error: string | null;
 }
 
-/** GETs `path` (null = skip) with the session cookies and keeps the result in state. */
-export function useApi<T>(path: string | null): ApiState<T> {
+/**
+ * GETs `path` (null = skip) with the session cookies and keeps the result in state. With `every`
+ * it quietly fetches again after that many milliseconds, while the tab is visible.
+ */
+export function useApi<T>(path: string | null, { every }: { every?: number } = {}): ApiState<T> {
   const [version, setVersion] = useState(0);
   const [result, setResult] = useState<Result<T> | null>(null);
   const key = `${path}#${version}`;
@@ -25,27 +28,36 @@ export function useApi<T>(path: string | null): ApiState<T> {
   useEffect(() => {
     if (path === null) return;
     let active = true;
-    authedFetch(path)
-      .then(async (res) => {
-        const next = res.ok
-          ? { data: (await res.json()) as T, error: null }
-          : { data: null, error: await errorMessage(res) };
-        if (active)
-          setResult((prev) => ({ key, data: next.data ?? prev?.data ?? null, error: next.error }));
-      })
-      .catch(
-        () =>
-          active &&
-          setResult((prev) => ({
-            key,
-            data: prev?.data ?? null,
-            error: "Could not reach the API.",
-          })),
-      );
+    const load = (quiet: boolean) =>
+      authedFetch(path)
+        .then(async (res) => {
+          const next = res.ok
+            ? { data: (await res.json()) as T, error: null }
+            : { data: null, error: await errorMessage(res) };
+          // A failed background refresh keeps what is on screen; the next one tries again.
+          if (active && !(quiet && next.error))
+            setResult((prev) => ({
+              key,
+              data: next.data ?? prev?.data ?? null,
+              error: next.error,
+            }));
+        })
+        .catch(() => {
+          if (active && !quiet)
+            setResult((prev) => ({
+              key,
+              data: prev?.data ?? null,
+              error: "Could not reach the API.",
+            }));
+        });
+    void load(false);
+    const timer =
+      every && setInterval(() => document.visibilityState === "visible" && void load(true), every);
     return () => {
       active = false;
+      clearInterval(timer);
     };
-  }, [path, key]);
+  }, [path, key, every]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return {
