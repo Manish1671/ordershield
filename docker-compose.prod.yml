@@ -1,0 +1,146 @@
+# Single-server production stack behind Caddy (HTTPS). See docs/deployment.md.
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build --wait
+# Only Caddy is reachable from outside; required secrets have no defaults, so a missing one fails fast.
+
+name: ordershield-prod
+
+x-node-app: &node-app
+  build:
+    context: .
+    dockerfile: docker/node.Dockerfile
+    args:
+      NEXT_PUBLIC_API_URL: https://${API_DOMAIN:?set API_DOMAIN}
+  image: ordershield/node:prod
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-shared-env: &shared-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://ordershield:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/ordershield
+  REDIS_URL: redis://redis:6379
+  RISK_SERVICE_URL: http://risk:8000
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    logging: *logging
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ordershield
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ordershield
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ordershield"]
+      interval: 5s
+      retries: 10
+    logging: *logging
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # Queued jobs must survive a restart and must never be evicted.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+    logging: *logging
+
+  risk:
+    build:
+      context: services/risk
+    image: ordershield/risk:prod
+    restart: unless-stopped
+    environment:
+      RISK_MODEL_MODE: shadow
+      RISK_MODEL_PATH: /app/models/rto-model.json
+    logging: *logging
+
+  api:
+    <<: *node-app
+    command:
+      [
+        "sh",
+        "-c",
+        "cd packages/db && pnpm exec prisma migrate deploy && cd /repo && exec node apps/api/dist/main.js",
+      ]
+    environment:
+      <<: *shared-env
+      WEB_ORIGIN: https://${APP_DOMAIN}
+      TRUST_PROXY: 1
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY}
+      # Production refuses the mock provider: use Razorpay test-mode keys for a demo.
+      PAYMENT_PROVIDER: razorpay
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:?set RAZORPAY_KEY_ID}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:?set RAZORPAY_KEY_SECRET}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:?set RAZORPAY_WEBHOOK_SECRET}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]
+      interval: 10s
+      start_period: 20s
+      retries: 6
+
+  worker:
+    <<: *node-app
+    command: ["node", "apps/worker/dist/main.js"]
+    environment:
+      <<: *shared-env
+      PUBLIC_WEB_URL: https://${APP_DOMAIN}
+      LINK_SIGNING_SECRET: ${LINK_SIGNING_SECRET:?set LINK_SIGNING_SECRET}
+      # "log" records messages in the dashboard outbox and contacts nobody.
+      MESSAGE_PROVIDER_EMAIL: log
+      MESSAGE_PROVIDER_SMS: log
+      MESSAGE_PROVIDER_WHATSAPP: log
+    depends_on:
+      api: { condition: service_healthy }
+      risk: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4100/health"]
+      interval: 10s
+      start_period: 10s
+      retries: 5
+
+  web:
+    <<: *node-app
+    working_dir: /repo/apps/web
+    command: ["node_modules/.bin/next", "start", "--port", "3000"]
+    environment:
+      NODE_ENV: production
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      start_period: 15s
+      retries: 5
+
+volumes:
+  postgres-data:
+  redis-data:
+  caddy-data:

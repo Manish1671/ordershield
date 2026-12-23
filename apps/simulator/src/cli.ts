@@ -4,6 +4,7 @@ import { loadSimConfig, saveConfig, DEFAULT_CONFIG_PATH } from "./config-file";
 import { runLoadTest } from "./load";
 import { reportOutcomes } from "./outcomes";
 import { pingApi } from "./ping";
+import { openLinks, respondToLinks } from "./respond";
 import { sendOrders } from "./send";
 import { setupSimulator } from "./setup";
 
@@ -213,6 +214,32 @@ program
           `  ${persona.padEnd(15)} ${String(n).padStart(5)} shipped, RTO ${((c.rto / n) * 100).toFixed(1)}%`,
         );
       }
+      if (s.failed > 0) process.exitCode = 1;
+    } catch (err) {
+      fail(err);
+    }
+  });
+
+program
+  .command("respond")
+  .description(
+    "Act as the customers: answer verification links (newest 200 messages) with SYNTHETIC replies",
+  )
+  .option("--email <email>", "dashboard user email", process.env.SEED_OWNER_EMAIL)
+  .option("--password <password>", "dashboard user password", process.env.SEED_OWNER_PASSWORD)
+  .option("--concurrency <n>", "max customers at once", "4")
+  .action(async (opts: { email?: string; password?: string; concurrency: string }) => {
+    try {
+      if (!opts.email || !opts.password) {
+        throw new Error("Pass --email/--password or set SEED_OWNER_EMAIL/SEED_OWNER_PASSWORD");
+      }
+      const links = await openLinks(apiUrl(), opts.email, opts.password);
+      const s = await respondToLinks(apiUrl(), links, Number(opts.concurrency));
+      console.log(
+        `${s.considered} synthetic customers: ${s.confirmed} confirmed, ${s.addressFixed} fixed their ` +
+          `address, ${s.paidOnline} paid online (mock), ${s.cancelled} cancelled, ${s.ignored} ignored ` +
+          `it, ${s.alreadyClosed} already closed, ${s.failed} failed.`,
+      );
       if (s.failed > 0) process.exitCode = 1;
     } catch (err) {
       fail(err);

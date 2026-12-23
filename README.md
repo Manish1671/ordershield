@@ -1,51 +1,102 @@
 # OrderShield
 
-> Work in progress. A multi-tenant SaaS that helps Indian D2C e-commerce brands cut failed
-> cash-on-delivery orders (RTO) with risk scoring, address intelligence, customer verification and
-> COD-to-prepaid nudges.
+**Helps Indian online stores ship fewer cash-on-delivery orders that come straight back.**
 
-**Stack:** Next.js · NestJS · Prisma/PostgreSQL · BullMQ/Redis · Python FastAPI · pnpm + Turborepo ·
-Docker Compose
+When a customer refuses a cash-on-delivery (COD) order, the store pays for shipping both ways and earns
+nothing. OrderShield sits between "order placed" and "order shipped": it scores each order's risk,
+applies the store's own rules, and asks risky customers to confirm, complete their address or pay
+online first.
 
-## Quick start
+![Dashboard overview with synthetic demo data](docs/images/overview.jpg)
 
-Requirements: Node 24+, pnpm 11, Docker, Python 3.12+ (only for running the risk service outside
-Docker).
+| Why was this order flagged?                            | What the customer sees                                                  |
+| ------------------------------------------------------ | ----------------------------------------------------------------------- |
+| ![Order page with risk reasons](docs/images/order.jpg) | ![Mobile page asking for a full address](docs/images/customer-page.jpg) |
+
+> All data shown is **synthetic**, created by the included simulator. OrderShield has not run on a real
+> store yet.
+
+## How it works
+
+```mermaid
+flowchart LR
+  Store[Online store] -- signed webhook --> API[API<br/>NestJS]
+  API --> PG[(PostgreSQL)]
+  API -- job --> Q[(Redis / BullMQ)]
+  Q --> W[Worker<br/>NestJS]
+  W -- features --> R[Risk service<br/>FastAPI]
+  W --> PG
+  W -- link --> C[Customer page]
+  C -- confirm, fix, pay, cancel --> API
+  M[Merchant dashboard<br/>Next.js] --> API
+```
+
+1. A store sends each order to a signed webhook. It is stored once, however often it is redelivered.
+2. A worker scores it from 0 to 100 with readable reasons ("first order", "no house number").
+3. The brand's rules decide: approve, ask the customer, hold or cancel.
+4. The customer answers through a private link. No login needed.
+5. Delivery results feed the statistics and train a return-prediction model.
+
+## Engineering highlights
+
+- **Tenant isolation is enforced centrally.** A Prisma extension scopes every query to the current brand
+  and refuses to run without one; composite foreign keys make cross-brand references impossible in the
+  database itself.
+- **Webhooks are safe to retry.** HMAC signatures over the raw body, a replay window, and a unique index
+  that settles concurrent duplicates.
+- **Orders survive outages.** With Redis stopped, orders are still accepted, and they are scored when it
+  returns.
+- **The model has to earn its place.** It runs in shadow mode next to the rules. On 926 held-out synthetic
+  orders, the riskiest 20% by model contained 56% of returns, against 36% for the rules. That shows the
+  pipeline works; it says nothing about real-world accuracy.
+- **Measured, then optimised.** Profiling found duplicated queries in the worker; removing them raised
+  end-to-end throughput from 41 to 49 orders/s on a laptop. See [docs/performance.md](docs/performance.md).
+- **Observable.** Structured logs with request ids, Prometheus metrics and a Grafana dashboard.
+- **Tested.** Over 200 automated tests, with integration tests running against real PostgreSQL and Redis.
+
+More in [docs/architecture.md](docs/architecture.md).
+
+## Run it
+
+You need Docker, Node 24+ and pnpm 11.
 
 ```bash
-# Everything in containers
-docker compose up --build
-
-# Or local dev with hot reload
 cp .env.example .env
 pnpm install
-pnpm setup:py
-pnpm infra:up      # postgres + redis
-pnpm db:migrate    # apply migrations
-pnpm db:seed       # demo brand + owner (dev credentials in .env.example)
-pnpm dev
+docker compose up -d --build --wait
+pnpm db:seed
 ```
 
-Health endpoints: web <http://localhost:3000/api/health>, api <http://localhost:4000/health>,
-worker <http://localhost:4100/health>, risk <http://localhost:8000/health>.
+Open <http://localhost:3000> and sign in with `SEED_OWNER_EMAIL` and `SEED_OWNER_PASSWORD` from `.env`.
+Then create some activity:
 
-Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`. The api tests run against a real Postgres
-(a separate `ordershield_test` database, created and migrated automatically), so start it first
-with `pnpm infra:up`.
-
-## Repository layout
-
-```
-apps/
-  web/        Next.js merchant dashboard + customer pages
-  api/        NestJS REST API
-  worker/     NestJS + BullMQ background jobs
-  simulator/  CLI that sends synthetic orders
-packages/
-  shared/     Shared types + zod schemas
-services/
-  risk/       Python FastAPI risk service
+```bash
+docker compose run --rm simulator setup            # once: a synthetic store and API key
+docker compose run --rm simulator send -n 40       # orders arrive
+docker compose run --rm simulator respond          # customers answer their links
+docker compose run --rm simulator outcomes         # the courier reports back
 ```
 
-A full write-up, architecture diagram and demo will land in Phase 10. Progress is tracked in
-[PROGRESS.md](PROGRESS.md).
+For Grafana on <http://localhost:3001>, add `--profile monitoring` to `docker compose up`.
+
+**Develop:** `pnpm infra:up && pnpm db:migrate && pnpm dev`. **Check:** `pnpm lint`, `pnpm typecheck`,
+`pnpm test` (needs `pnpm setup:py` once, and the infrastructure running).
+
+## Repository
+
+| Path              | What                                                 |
+| ----------------- | ---------------------------------------------------- |
+| `apps/api`        | REST API: auth, webhooks, rules, payments, analytics |
+| `apps/worker`     | Scoring pipeline, customer messages, reminders       |
+| `apps/web`        | Merchant dashboard and customer page                 |
+| `apps/simulator`  | Synthetic orders, customers, courier and load test   |
+| `services/risk`   | Python risk scoring, address checks, model training  |
+| `packages/db`     | Prisma schema, migrations and tenant scoping         |
+| `packages/shared` | Types, validation schemas and the rules evaluator    |
+
+## Status and limits
+
+- Not used by a real store yet. Risk weights and rule thresholds are starting assumptions.
+- WhatsApp and SMS messages are recorded, not sent, unless Twilio credentials are configured.
+- The Razorpay integration is unit-tested; it has not been run against Razorpay's test mode yet.
+- Deploying to a single server is described in [docs/deployment.md](docs/deployment.md).

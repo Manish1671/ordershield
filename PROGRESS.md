@@ -2,6 +2,15 @@
 
 ## Done
 
+### Phase 10, part 1: Ready to publish (2026-12-23)
+
+- **Simulated customers:** `sim respond` answers verification links (confirm, fix the address, pay with
+  the mock provider, cancel or ignore) from documented assumptions, so the funnel has data.
+- **Production stack:** `docker-compose.prod.yml` + Caddy (HTTPS, only ports 80/443 public, required
+  secrets without defaults). Checked on this machine with `*.localhost` domains: HTTPS login page,
+  Secure cookies, `/metrics` hidden, 20 synthetic orders processed without errors. Not deployed yet.
+- **Docs:** README with screenshots, `docs/architecture.md`, `docs/deployment.md`.
+
 ### Phase 9: Testing, load testing, observability, CI (2026-12-23)
 
 - **Logs:** one JSON line per request with request id, route template, status, duration and brand;
@@ -215,8 +224,9 @@ showed the startup `ping` job being processed. `pnpm lint`, `pnpm typecheck`, `p
 
 ## Next
 
-**Phase 10: Deployment, README, demo**: push to GitHub and get CI green, deploy, public demo tenant,
-recruiter-facing README with architecture diagram and screenshots.
+**Phase 10, part 2: Go live**: push to GitHub and get CI green, deploy to a server, test Razorpay in
+test mode, add a public read-only demo login (needs a way to create VIEWER users) with the simulator
+running at a low rate, record a short demo video.
 
 ## Known issues
 
@@ -248,8 +258,7 @@ recruiter-facing README with architecture diagram and screenshots.
   riskiest ones (fake phones, prior RTO), so those signals barely vary in the training data and
   the model gives them little weight. The rules keep handling them; a real deployment would ship a
   small random share of held orders (or use courier data) to learn from.
-- The simulator does not answer verification links yet, so in demo data orders awaiting the
-  customer never ship and never get outcomes.
+- `sim respond` reads the newest 200 messages, so run it at least once per ~400 simulated orders.
 
 ## Decisions log
 

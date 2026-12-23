@@ -1,0 +1,12 @@
+# HTTPS for both hosts; Caddy obtains and renews the certificates itself.
+{$APP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+	# Metrics are scraped from inside the network only.
+	respond /metrics 404
+	reverse_proxy api:4000
+}
