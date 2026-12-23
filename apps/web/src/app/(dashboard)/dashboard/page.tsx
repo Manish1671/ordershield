@@ -438,7 +438,7 @@ function Replies({ o }: { o: AnalyticsOverview }) {
           { label: "Confirmed", value: v.confirmed },
           { label: "Fixed their address", value: v.addressUpdated },
           { label: "Cancelled", value: v.cancelled },
-          { label: "No reply in time", value: v.expired },
+          { label: "No reply", value: v.expired },
           { label: "Still waiting", value: v.open },
         ]}
       />

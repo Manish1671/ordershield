@@ -295,6 +295,17 @@
   animation: ride 2.6s cubic-bezier(0.15, 0.7, 0.25, 1) backwards;
 }
 
+/* On an order's own road, the parcel travels from the shop to where it is now. */
+@keyframes travel {
+  from {
+    transform: translateX(var(--back));
+  }
+}
+
+@utility travel {
+  animation: travel 1.8s cubic-bezier(0.3, 0.1, 0.2, 1) backwards;
+}
+
 /* A new order: the courier drops what they carry, rides off, and is back with the new parcel. */
 @keyframes trip-arrive {
   0%,

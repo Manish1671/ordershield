@@ -18,7 +18,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { PageHeader } from "../../../../components/page-header";
+import { ConfirmDialog } from "../../../../components/confirm-dialog";
+import { OrderRoad } from "../../../../components/order-road";
+import { usePageTitle } from "../../../../components/page-header";
 import { RiskScore } from "../../../../components/risk-score";
 import {
   Badge,
@@ -33,7 +35,7 @@ import {
 } from "../../../../components/ui";
 import { count, dateTime, humanize, rupees } from "../../../../lib/format";
 import { isReviewable, type OrderDetail, orderName } from "../../../../lib/order-detail";
-import { journey, type StepState } from "../../../../lib/journey";
+import { journey, type JourneyStep, type StepState, whereabouts } from "../../../../lib/journey";
 import { describeEvent } from "../../../../lib/event-text";
 import { useToast } from "../../../../lib/toast";
 import { useReview } from "../../../../lib/use-review";
@@ -61,36 +63,49 @@ export function OrderDetailView({ id }: { id: string }) {
   const { data: order, error, reload } = useApi<OrderDetail>(`/orders/${id}`, { every: 8_000 });
   const canEdit = useCanEdit();
 
+  usePageTitle(order ? orderName(order) : "Order");
+
   if (!order) {
     return (
       <>
-        <PageHeader back={{ href: "/orders", label: "Orders" }} title="Order" block="market" />
+        <OrderRoad title="Order" stops={null} />
         {error ? <ErrorNote>{error}</ErrorNote> : <OrderSkeleton />}
       </>
     );
   }
   const shippable =
     order.status === "APPROVED" || order.status === "CONFIRMED" || order.status === "SHIPPED";
+  const route = {
+    status: order.status,
+    placedAt: order.placedAt,
+    risk: order.riskAssessments[0] ?? null,
+    verification: order.verifications[0]
+      ? { ...order.verifications[0], timedOut: timedOut(order) }
+      : null,
+    outcome: order.outcome,
+  };
+  const steps = journey(route);
+  const { place, line } = whereabouts(route, order.shippingAddress.city);
 
   return (
     <>
-      <PageHeader
-        back={{ href: "/orders", label: "Orders" }}
-        block="market"
-        tabTitle={orderName(order)}
-        title={
-          <span className="flex flex-wrap items-center gap-3">
-            {orderName(order)}
-            <span className="font-sans tracking-normal">
-              <StatusBadge status={order.outcome?.status ?? order.status} />
-            </span>
-          </span>
-        }
-        subtitle={`${rupees(order.amountPaise)} ${order.paymentMethod === "COD" ? "cash on delivery" : "prepaid"} from ${order.store.name}, placed ${dateTime(order.placedAt)}`}
+      <OrderRoad
+        title={orderName(order)}
+        badge={<StatusBadge status={order.outcome?.status ?? order.status} />}
+        line={line}
+        about={`${rupees(order.amountPaise)} ${order.paymentMethod === "COD" ? "cash on delivery" : "prepaid"} from ${order.store.name}`}
+        stops={{ place, score: route.risk?.score ?? null, customer: steps[2]!.state }}
       />
-      <ErrorNote>{error}</ErrorNote>
-      <Journey order={order} />
-      {isReviewable(order) && canEdit && <Review order={order} onDone={reload} />}
+      <section
+        aria-label="Progress"
+        className="relative z-10 -mt-20 rounded-[2rem] bg-surface p-6 shadow-pop sm:p-8 md:px-0"
+      >
+        <Journey steps={steps} />
+        {isReviewable(order) && canEdit && <Review order={order} onDone={reload} />}
+      </section>
+      <div className="mt-5 empty:hidden">
+        <ErrorNote>{error}</ErrorNote>
+      </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="flex min-w-0 flex-col gap-5">
@@ -109,48 +124,46 @@ export function OrderDetailView({ id }: { id: string }) {
   );
 }
 
-const STEP: Record<StepState, { dot: string; line: string; icon?: LucideIcon }> = {
-  done: { dot: "bg-brand text-white", line: "bg-brand", icon: Check },
-  current: { dot: "border-2 border-brand bg-surface", line: "bg-line-strong" },
-  skipped: { dot: "bg-track text-ink-3", line: "bg-line-strong", icon: Minus },
-  failed: { dot: "bg-bad text-white", line: "bg-line-strong", icon: X },
-  upcoming: { dot: "border-2 border-line-strong bg-surface", line: "bg-line-strong" },
+/** The customer's link ran out, rather than being closed by someone's decision here. */
+const timedOut = (order: OrderDetail) =>
+  order.events.some((e) => e.type === "verification.expired");
+
+const STEP: Record<StepState, { dot: string; icon?: LucideIcon }> = {
+  done: { dot: "bg-brand text-white", icon: Check },
+  current: { dot: "border-2 border-brand" },
+  skipped: { dot: "bg-track text-ink-3", icon: Minus },
+  failed: { dot: "bg-bad text-white", icon: X },
+  upcoming: { dot: "border-2 border-line-strong" },
 };
 
-/** The order's route, drawn like parcel tracking. */
-function Journey({ order }: { order: OrderDetail }) {
-  const steps = journey({
-    status: order.status,
-    placedAt: order.placedAt,
-    risk: order.riskAssessments[0] ?? null,
-    verification: order.verifications[0] ?? null,
-    outcome: order.outcome,
-  });
+/** What happened at each stop. On wide screens each column stands under its landmark. */
+function Journey({ steps }: { steps: JourneyStep[] }) {
   return (
-    <ol className="grid rounded-[1.75rem] border border-line bg-surface p-5 shadow-card md:grid-cols-5">
-      {steps.map((step, i) => {
-        const { dot, line, icon: Icon } = STEP[step.state];
-        const last = i === steps.length - 1;
+    <ol className="grid gap-5 md:grid-cols-5 md:gap-0">
+      {steps.map((step) => {
+        const { dot, icon: Icon } = STEP[step.state];
         return (
-          <li key={step.label} className="relative flex gap-3 pb-5 last:pb-0 md:block md:pb-0">
-            {!last && (
-              <span
-                aria-hidden="true"
-                className={`absolute left-[11px] top-6 h-[calc(100%-1.5rem)] w-0.5 md:left-6 md:top-[11px] md:h-0.5 md:w-[calc(100%-1.5rem)] ${line}`}
-              />
-            )}
+          <li
+            key={step.label}
+            aria-current={step.state === "current" ? "step" : undefined}
+            className="flex gap-3 md:flex-col md:items-center md:px-3 md:text-center"
+          >
             <span
-              className={`relative grid size-6 shrink-0 place-items-center rounded-full ${dot}`}
+              className={`grid size-7 shrink-0 place-items-center rounded-full ${dot}`}
               aria-hidden="true"
             >
-              {Icon && <Icon className="size-3.5" strokeWidth={3} />}
-              {step.state === "current" && <span className="size-2 rounded-full bg-brand" />}
+              {Icon && <Icon className="size-4" strokeWidth={3} />}
+              {step.state === "current" && (
+                <span className="live-dot size-2.5 rounded-full bg-brand" />
+              )}
             </span>
-            <div className="text-sm md:mt-3 md:pr-3">
-              <p className={`font-medium ${step.state === "upcoming" ? "text-ink-3" : ""}`}>
+            <div className="text-sm">
+              <p
+                className={`display text-xl leading-tight ${step.state === "upcoming" ? "text-ink-3" : ""}`}
+              >
                 {step.label}
               </p>
-              {step.detail && <p className="text-[13px] text-ink-2">{step.detail}</p>}
+              {step.detail && <p className="mt-0.5 text-ink-2">{step.detail}</p>}
               {step.at && <p className="text-[13px] text-ink-3">{dateTime(step.at)}</p>}
             </div>
           </li>
@@ -181,9 +194,10 @@ function useAction(onDone: () => void) {
 
 function Review({ order, onDone }: { order: OrderDetail; onDone: () => void }) {
   const [note, setNote] = useState("");
+  const [cancelling, setCancelling] = useState(false);
   const { busy, error, decide } = useReview(onDone);
   return (
-    <section className="mt-5 rounded-2xl bg-warn-soft p-5">
+    <section className="mt-7 rounded-2xl bg-warn-soft p-5 md:mx-8">
       <h2 className="font-semibold text-warn-ink">
         {order.status === "ON_HOLD" ? "This order needs your decision" : "Waiting for the customer"}
       </h2>
@@ -203,10 +217,20 @@ function Review({ order, onDone }: { order: OrderDetail; onDone: () => void }) {
         <Button disabled={busy} onClick={() => void decide(order, "APPROVE", note)}>
           Approve and ship
         </Button>
-        <Button variant="danger" disabled={busy} onClick={() => void decide(order, "CANCEL", note)}>
+        <Button variant="danger" disabled={busy} onClick={() => setCancelling(true)}>
           Cancel order
         </Button>
       </div>
+      {cancelling && (
+        <ConfirmDialog
+          title={`Cancel ${orderName(order)}?`}
+          confirmLabel="Cancel order"
+          onConfirm={() => void decide(order, "CANCEL", note)}
+          onClose={() => setCancelling(false)}
+        >
+          It will not be shipped, and the customer&apos;s link stops working. This cannot be undone.
+        </ConfirmDialog>
+      )}
       {error && (
         <div className="mt-3">
           <ErrorNote>{error}</ErrorNote>
@@ -452,7 +476,11 @@ function Actions({ order }: { order: OrderDetail }) {
                   ? "SMS"
                   : humanize(v.channel)}
             </Row>
-            <Row label="Reply">{humanize(v.status)}</Row>
+            <Row label="Reply">
+              {v.status === "EXPIRED" && !timedOut(order)
+                ? "None, decided here first"
+                : humanize(v.status)}
+            </Row>
             <Row label={v.respondedAt ? "Answered" : "Link expires"}>
               {dateTime(v.respondedAt ?? v.expiresAt)}
             </Row>

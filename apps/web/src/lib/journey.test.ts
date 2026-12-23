@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { journey, type JourneyInput } from "./journey";
+import { journey, type JourneyInput, whereabouts } from "./journey";
 
 const base: JourneyInput = {
   status: "RECEIVED",
@@ -31,9 +31,21 @@ describe("journey", () => {
       states({
         status: "AWAITING_CUSTOMER",
         risk,
-        verification: { status: "PENDING", respondedAt: null },
+        verification: { status: "PENDING", respondedAt: null, timedOut: false },
       }),
     ).toEqual(["done", "done", "current", "upcoming", "upcoming"]);
+  });
+
+  it("blames the customer for silence only when the time ran out", () => {
+    const asked = (timedOut: boolean) =>
+      journey({
+        ...base,
+        status: "CONFIRMED",
+        risk,
+        verification: { status: "EXPIRED", respondedAt: null, timedOut },
+      })[2];
+    expect(asked(true)).toMatchObject({ state: "failed", detail: "Did not reply in time" });
+    expect(asked(false)).toMatchObject({ state: "skipped", detail: "Decided without a reply" });
   });
 
   it("marks a refused delivery as failed", () => {
@@ -41,7 +53,7 @@ describe("journey", () => {
       ...base,
       status: "CONFIRMED",
       risk,
-      verification: { status: "CONFIRMED", respondedAt: "2026-12-01T11:00:00Z" },
+      verification: { status: "CONFIRMED", respondedAt: "2026-12-01T11:00:00Z", timedOut: false },
       outcome: { status: "RTO", occurredAt: "2026-12-06T10:00:00Z" },
     });
     expect(steps[2]?.detail).toBe("Confirmed the order");
@@ -50,5 +62,27 @@ describe("journey", () => {
 
   it("never expects a delivery for a cancelled order", () => {
     expect(states({ status: "CANCELLED", risk }).slice(3)).toEqual(["failed", "skipped"]);
+  });
+});
+
+describe("whereabouts", () => {
+  const at = (o: Partial<JourneyInput>) => whereabouts({ ...base, ...o }, "Indore");
+  const outcome = (status: string) => ({ status, occurredAt: "2026-12-06T10:00:00Z" });
+
+  it.each([
+    [{}, "scale"],
+    [{ status: "AWAITING_CUSTOMER", risk }, "phone"],
+    [{ status: "ON_HOLD", risk }, "gate"],
+    [{ status: "APPROVED", risk }, "road"],
+    [{ status: "CANCELLED", risk }, "cancelled"],
+    [{ status: "CONFIRMED", risk, outcome: outcome("DELIVERED") }, "door"],
+    [{ status: "CONFIRMED", risk, outcome: outcome("RTO") }, "returned"],
+  ] as [Partial<JourneyInput>, string][])("puts %j at the %s", (o, place) =>
+    expect(at(o).place).toBe(place),
+  );
+
+  it("says an order is on its way only once it has shipped", () => {
+    expect(at({ status: "CONFIRMED", risk }).line).toBe("Cleared to ship to Indore.");
+    expect(at({ status: "SHIPPED", risk }).line).toBe("On its way to Indore.");
   });
 });

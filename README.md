@@ -13,6 +13,11 @@ online first.
 | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
 | ![Orders list with a quick view](docs/images/quick-view.jpg) | ![Confirmed order on a phone, in Hindi](docs/images/customer-page.jpg) |
 
+Every order has its own road, and the parcel stands where the order is. This one is held at the barrier
+until someone decides:
+
+![An order held at the decision barrier](docs/images/order-road.jpg)
+
 The home page lets anyone change an order and watch its score. It uses the real rules engine and points
 recorded from the risk service:
 

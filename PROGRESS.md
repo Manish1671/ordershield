@@ -2,6 +2,17 @@
 
 ## Done
 
+### The order page as a road (2026-12-23)
+
+- An order opens onto one road (`components/order-road.tsx`): the shop, a scale showing the score, a
+  phone booth where the customer is asked, a barrier for the decision, and the customer's door. The
+  parcel stands where the order is; approving lifts the barrier and the courier rides through.
+- `whereabouts` in `lib/journey.ts` picks the place and one plain sentence. It says "on its way" only
+  for a shipped order. The steps under the road carry the same facts as text.
+- Phones show the stretch of road around the parcel.
+- Fixed: an order decided before the customer answered no longer says they did not reply in time.
+- Cancelling on this page now asks first, as it does elsewhere.
+
 ### Living street and the customer's front door (2026-12-23)
 
 - **Overview:** the courier reacts to real orders. A new order (checked every 8 seconds) brings them

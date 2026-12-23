@@ -454,7 +454,18 @@ export function Door({ cx, open = false }: { cx: number; open?: boolean }) {
   );
 }
 
-function HouseDrawing({ house, x, seed }: { house: House; x: number; seed: number }) {
+export function HouseDrawing({
+  house,
+  x,
+  seed,
+  open,
+}: {
+  house: House;
+  x: number;
+  seed: number;
+  /** Whether the front door stands open. */
+  open?: boolean;
+}) {
   const { w, h, bays } = house;
   const top = BASE - h;
   const groundFloor = house.ground === "shop" ? 132 : 122;
@@ -525,7 +536,11 @@ function HouseDrawing({ house, x, seed }: { house: House; x: number; seed: numbe
         );
       })}
       <Roof house={house} x={x} top={top} />
-      {house.ground === "shop" ? <Shop house={house} x={x} /> : <Door cx={x + house.w / 2} />}
+      {house.ground === "shop" ? (
+        <Shop house={house} x={x} />
+      ) : (
+        <Door cx={x + house.w / 2} open={open} />
+      )}
     </g>
   );
 }
@@ -552,6 +567,80 @@ export function Tree({ x, size = 1 }: { x: number; size?: number }) {
   );
 }
 
+/** A cardboard parcel with its bottom left corner at x, y. */
+export function Box({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <path d="M0 -56H60V0H0Z" fill="#cda06c" />
+      <path d="M0 -56L8 -66H68L60 -56Z" fill="#dfb884" />
+      <path d="M60 -56L68 -66V-10L60 0Z" fill="#a87a48" />
+      <path d="M23 -56H37V0H23Z" fill="#2b4acb" opacity={0.85} />
+      <rect x={4} y={-26} width={24} height={17} rx={1.5} fill="#fff" />
+      <path d="M8 -21h15M8 -16h10" stroke="#121a2f" strokeWidth={2} />
+    </g>
+  );
+}
+
+/** The courier on their scooter, with the rear wheel standing at 4, 0. */
+export function Rider({ cargo = "" }: { cargo?: string }) {
+  const wheel = (x: number) => (
+    <>
+      <circle cx={x} cy={0} r={19} fill="#1a1f3d" />
+      <circle cx={x} cy={0} r={10} fill="#c9d0e2" />
+      <circle cx={x} cy={0} r={3.5} fill="#1a1f3d" />
+    </>
+  );
+  return (
+    <>
+      <ellipse cx={62} cy={21} rx={94} ry={5} fill="#0d1230" opacity={0.22} />
+      <path d="M98 -26L124 0" stroke="#7c86a6" strokeWidth={7} strokeLinecap="round" />
+      {wheel(4)}
+      {wheel(124)}
+      {/* Scooter body, seat and front shield. */}
+      <path
+        d="M-22 -14C-20 -44 6 -50 42 -46L50 -14H84L94 -62L108 -60L104 -8Q102 0 92 0H26A22 22 0 0 0 -18 -6Z"
+        fill="#2b4acb"
+      />
+      <path d="M94 -62L108 -60L104 -8Q102 0 92 0H86Z" fill="#2039a5" />
+      <path d="M-16 -50Q14 -60 46 -52L44 -44H-16Z" fill="#1a1f3d" />
+      <path
+        d="M99 -62L94 -84M82 -86L100 -84"
+        stroke="#1a1f3d"
+        strokeWidth={5}
+        strokeLinecap="round"
+      />
+      <circle cx={107} cy={-66} r={7} fill="#ffe39a" />
+      <g className={cargo}>
+        <Box x={-58} y={-56} />
+      </g>
+      {/* Rider: leg, body, arm, head and helmet. */}
+      <path
+        d="M24 -58L62 -50L64 -16"
+        stroke="#26305f"
+        strokeWidth={17}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <path d="M58 -9H80" stroke="#f7f8fc" strokeWidth={9} strokeLinecap="round" />
+      <path d="M10 -54C8 -86 14 -112 34 -114C50 -114 52 -96 48 -54Z" fill="#f59a23" />
+      <path
+        d="M34 -98L58 -78L86 -86"
+        stroke="#d97f10"
+        strokeWidth={12}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <circle cx={88} cy={-86} r={6} fill="#a86b45" />
+      <path d="M30 -112h14v-10h-14Z" fill="#96603d" />
+      <circle cx={40} cy={-132} r={15} fill="#a86b45" />
+      <path d="M20 -130A20 20 0 0 1 60 -136L58 -132H40L36 -118Q22 -118 20 -130Z" fill="#fffaf0" />
+      <path d="M22 -140A20 20 0 0 1 57 -146Z" fill="#2b4acb" />
+    </>
+  );
+}
+
 /** What the courier is doing: `id` changes with every trip, so each one plays from its start. */
 export interface CourierTrip {
   id: number;
@@ -567,67 +656,10 @@ const TRIPS = {
 /** The courier, who rides in when the page opens and then makes the trips they are given. */
 function Courier({ trip }: { trip?: CourierTrip | null }) {
   const plays = trip ? TRIPS[trip.kind] : { rider: "ride-in", cargo: "" };
-  const wheel = (x: number) => (
-    <>
-      <circle cx={x} cy={0} r={19} fill="#1a1f3d" />
-      <circle cx={x} cy={0} r={10} fill="#c9d0e2" />
-      <circle cx={x} cy={0} r={3.5} fill="#1a1f3d" />
-    </>
-  );
   return (
     <g key={trip?.id ?? 0} className={plays.rider}>
       <g transform={`translate(28 ${BASE + 6})`}>
-        <ellipse cx={62} cy={21} rx={94} ry={5} fill="#0d1230" opacity={0.22} />
-        <path d="M98 -26L124 0" stroke="#7c86a6" strokeWidth={7} strokeLinecap="round" />
-        {wheel(4)}
-        {wheel(124)}
-        {/* Scooter body, seat and front shield. */}
-        <path
-          d="M-22 -14C-20 -44 6 -50 42 -46L50 -14H84L94 -62L108 -60L104 -8Q102 0 92 0H26A22 22 0 0 0 -18 -6Z"
-          fill="#2b4acb"
-        />
-        <path d="M94 -62L108 -60L104 -8Q102 0 92 0H86Z" fill="#2039a5" />
-        <path d="M-16 -50Q14 -60 46 -52L44 -44H-16Z" fill="#1a1f3d" />
-        <path
-          d="M99 -62L94 -84M82 -86L100 -84"
-          stroke="#1a1f3d"
-          strokeWidth={5}
-          strokeLinecap="round"
-        />
-        <circle cx={107} cy={-66} r={7} fill="#ffe39a" />
-        {/* The parcel on the back. */}
-        <g className={`cargo ${plays.cargo}`}>
-          <path d="M-58 -112H2V-56H-58Z" fill="#cda06c" />
-          <path d="M-58 -112L-50 -122H10L2 -112Z" fill="#dfb884" />
-          <path d="M2 -112L10 -122V-66L2 -56Z" fill="#a87a48" />
-          <path d="M-35 -112H-21V-56H-35Z" fill="#2b4acb" opacity={0.85} />
-          <rect x={-54} y={-82} width={24} height={17} rx={1.5} fill="#fff" />
-          <path d="M-50 -77h15M-50 -72h10" stroke="#121a2f" strokeWidth={2} />
-        </g>
-        {/* Rider: leg, body, arm, head and helmet. */}
-        <path
-          d="M24 -58L62 -50L64 -16"
-          stroke="#26305f"
-          strokeWidth={17}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-        <path d="M58 -9H80" stroke="#f7f8fc" strokeWidth={9} strokeLinecap="round" />
-        <path d="M10 -54C8 -86 14 -112 34 -114C50 -114 52 -96 48 -54Z" fill="#f59a23" />
-        <path
-          d="M34 -98L58 -78L86 -86"
-          stroke="#d97f10"
-          strokeWidth={12}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-        <circle cx={88} cy={-86} r={6} fill="#a86b45" />
-        <path d="M30 -112h14v-10h-14Z" fill="#96603d" />
-        <circle cx={40} cy={-132} r={15} fill="#a86b45" />
-        <path d="M20 -130A20 20 0 0 1 60 -136L58 -132H40L36 -118Q22 -118 20 -130Z" fill="#fffaf0" />
-        <path d="M22 -140A20 20 0 0 1 57 -146Z" fill="#2b4acb" />
+        <Rider cargo={`cargo ${plays.cargo}`} />
       </g>
     </g>
   );
