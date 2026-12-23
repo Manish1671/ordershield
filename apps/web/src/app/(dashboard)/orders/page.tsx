@@ -7,12 +7,13 @@ import {
   PAYMENT_METHODS,
   RISK_BANDS,
 } from "@ordershield/shared";
-import { PackageSearch, X } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { OrderKeys, OrderPanel } from "../../../components/order-panel";
 import { PageHeader } from "../../../components/page-header";
+import { QuietShop } from "../../../components/quiet-street";
 import {
   Button,
   Card,
@@ -186,7 +187,7 @@ function OrdersTable() {
           ) : (
             !error && (
               <Empty
-                icon={PackageSearch}
+                art={<QuietShop />}
                 title={queryString ? "No orders match these filters" : "No orders yet"}
               >
                 {queryString

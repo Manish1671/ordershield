@@ -18,6 +18,10 @@ until someone decides:
 
 ![An order held at the decision barrier](docs/images/order-road.jpg)
 
+Rules read as pictures, so a brand can see what will happen to an order:
+
+![Rules shown as "when this, then that" cards](docs/images/rules.jpg)
+
 The home page lets anyone change an order and watch its score. It uses the real rules engine and points
 recorded from the risk service:
 

@@ -234,6 +234,8 @@ export function ErrorNote({ children }: { children: ReactNode }) {
 
 export function Empty(props: {
   icon?: LucideIcon;
+  /** A drawing in place of the icon, where a whole page is empty. */
+  art?: ReactNode;
   title: string;
   children?: ReactNode;
   action?: ReactNode;
@@ -241,12 +243,13 @@ export function Empty(props: {
   const Icon = props.icon;
   return (
     <div className="flex flex-col items-center px-6 py-12 text-center">
+      {props.art && <div className="mb-7">{props.art}</div>}
       {Icon && (
         <span className="mb-4 grid size-12 place-items-center rounded-xl bg-brand-soft text-brand-ink">
           <Icon className="size-6" aria-hidden="true" />
         </span>
       )}
-      <p className="font-semibold">{props.title}</p>
+      <p className={props.art ? "display text-2xl" : "font-semibold"}>{props.title}</p>
       {props.children && <p className="mt-1 max-w-[46ch] text-sm text-ink-3">{props.children}</p>}
       {props.action && <div className="mt-5">{props.action}</div>}
     </div>

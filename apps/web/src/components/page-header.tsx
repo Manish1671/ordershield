@@ -10,8 +10,16 @@ export function usePageTitle(title: string | undefined) {
   useEffect(() => {
     if (!title) return;
     const before = document.title;
-    document.title = `${title} · OrderShield`;
+    const wanted = `${title} · OrderShield`;
+    const apply = () => {
+      if (document.title !== wanted) document.title = wanted;
+    };
+    apply();
+    // After a client-side move, Next can write the site's default title later than this effect.
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
     return () => {
+      observer.disconnect();
       document.title = before;
     };
   }, [title]);

@@ -665,16 +665,54 @@ function Courier({ trip }: { trip?: CourierTrip | null }) {
   );
 }
 
+/** A cat asleep on the kerb, with its paws at x, y. */
+export function Cat({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <path
+        d="M34 -6C52 -2 58 -16 48 -24"
+        stroke="#d98336"
+        strokeWidth={8}
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path d="M-34 0C-38 -26 -10 -34 10 -32C32 -30 42 -16 38 0Z" style={paint("#e8964a")} />
+      <path d="M2 -32q3 8 0 14M14 -31q4 8 1 14M25 -26q4 6 2 12" stroke="#c4702a" strokeWidth={4} />
+      <path d="M-44 -26l-2 -15 12 7h10l12 -7 -1 17Z" style={paint("#e8964a")} />
+      <ellipse cx={-28} cy={-16} rx={19} ry={15} style={paint("#e8964a")} />
+      <path
+        d="M-40 -17q4 4 8 0M-25 -17q4 4 8 0"
+        stroke="#5a3214"
+        strokeWidth={2.2}
+        strokeLinecap="round"
+      />
+      <path d="M-31 -11h5l-2.5 3Z" fill="#a8453a" />
+      <ellipse cx={-14} cy={-3} rx={11} ry={4.5} style={TRIM} />
+      <g className="font-display" fontWeight={700} fill="var(--ink-3)">
+        <text x={-22} y={-46} fontSize={13} className="doze">
+          z
+        </text>
+        <text x={-12} y={-58} fontSize={17} className="doze [animation-delay:0.6s]">
+          z
+        </text>
+      </g>
+    </g>
+  );
+}
+
 /** A row of houses standing on the road, anchored to the bottom right of its container. */
 export function Street({
   block,
   courier = false,
   trip,
+  asleep = false,
   className = "",
 }: {
   block: Block;
   courier?: boolean;
   trip?: CourierTrip | null;
+  /** Nothing to do: a cat sleeps on the kerb. */
+  asleep?: boolean;
   className?: string;
 }) {
   const houses: House[] = BLOCKS[block];
@@ -688,7 +726,7 @@ export function Street({
     <svg
       viewBox={`0 0 ${width} ${BASE + 24}`}
       preserveAspectRatio="xMaxYMax meet"
-      className={`overflow-visible ${className}`}
+      className={`street overflow-visible ${className}`}
       aria-hidden="true"
       fill="none"
     >
@@ -699,6 +737,7 @@ export function Street({
         ({ house, x }, i) =>
           house.tree && <Tree key={i} x={i ? x + house.w - 6 : x - 26} size={i ? 0.95 : 1.1} />,
       )}
+      {asleep && <Cat x={450} y={BASE + 10} />}
       {courier && (
         // On phones the first house starts off screen, so the courier stops further along.
         <g className={trip === undefined ? "" : "max-sm:translate-x-[190px]"}>
@@ -749,6 +788,8 @@ export function Scene(props: {
       <div aria-hidden="true" className="absolute inset-0 -z-10">
         <span className="absolute right-5 top-18 size-14 lg:left-(--sun-x) lg:top-[16%] lg:size-28 rounded-full bg-(--sun) shadow-[0_0_90px_40px_var(--glow)]" />
         <span className="absolute inset-0 bg-(image:--stars) opacity-(--stars-on)" />
+        <Clouds />
+        <Birds />
         {props.kite && <Kite />}
         <div className="absolute inset-x-0 bottom-(--ground) h-(--skyline)">
           <Skyline />
@@ -762,11 +803,45 @@ export function Scene(props: {
   );
 }
 
+const CLOUD = "M20 60a20 20 0 0 1 4-39 30 30 0 0 1 56-7 24 24 0 0 1 38 12 18 18 0 0 1 2 34Z";
+
+/** Clouds that drift so slowly they are noticed only later. */
+function Clouds() {
+  return (
+    <>
+      {[
+        "left-[58%] top-[24%] w-40 [animation-duration:140s] max-lg:left-[30%] max-lg:top-[4%] max-lg:w-20",
+        "left-[84%] top-[12%] w-24 [animation-duration:170s] max-lg:hidden",
+      ].map((place) => (
+        <svg key={place} viewBox="0 0 140 62" className={`drift absolute ${place}`}>
+          <path d={CLOUD} fill="var(--cloud)" />
+        </svg>
+      ))}
+    </>
+  );
+}
+
+/** A few birds that cross the sky now and then. By night they are asleep. */
+function Birds() {
+  return (
+    <svg
+      viewBox="0 0 90 40"
+      className="fly absolute left-0 top-[14%] w-20 opacity-(--birds) max-lg:hidden"
+      fill="none"
+      stroke="var(--ink-3)"
+      strokeWidth={2}
+      strokeLinecap="round"
+    >
+      <path d="M4 22q7-9 12 0q6-9 12 0M36 10q7-9 12 0q6-9 12 0M52 32q7-9 12 0q6-9 12 0" />
+    </svg>
+  );
+}
+
 function Kite() {
   return (
     <svg
       viewBox="0 0 120 200"
-      className="absolute left-[61%] top-[11%] hidden w-20 lg:block"
+      className="sway absolute left-[61%] top-[11%] hidden w-20 lg:block"
       fill="none"
     >
       <path d="M60 78C70 120 20 130 44 196" stroke="var(--ink-3)" strokeWidth={1} />

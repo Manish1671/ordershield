@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { PageHeader } from "../../../components/page-header";
+import { Letterbox } from "../../../components/quiet-street";
 import { PhonePreview } from "../../../components/phone-preview";
 import {
   Badge,
@@ -90,7 +91,7 @@ function Messages() {
         )
       ) : all.length === 0 && !open ? (
         <Card flush>
-          <Empty icon={MessageSquareText} title="No messages yet">
+          <Empty art={<Letterbox />} title="No messages yet">
             Customers are messaged when one of your rules asks them to confirm an order or fix an
             address.
           </Empty>

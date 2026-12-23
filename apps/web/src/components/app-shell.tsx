@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { NAV } from "../lib/nav";
 import { useSession } from "../lib/session";
+import { walk } from "../lib/walk";
 import { CommandPalette, signOut } from "./command-palette";
 import { Kbd } from "./kbd";
 import { Logo } from "./logo";
@@ -216,6 +217,9 @@ function useScrolled() {
 export function AppShell({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   const scrolled = useScrolled();
+  const path = usePathname();
+  const [at, setAt] = useState<{ path: string; way: ReturnType<typeof walk> }>({ path, way: null });
+  if (at.path !== path) setAt({ path, way: walk(at.path, path) });
   return (
     <div className="flex min-h-screen flex-col">
       <a
@@ -251,7 +255,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
       {drawer && <Drawer onClose={() => setDrawer(false)} />}
-      <main id="main" className="page-grid flex-1 pb-24">
+      <main id="main" data-walk={at.way ?? undefined} className="page-grid flex-1 pb-24">
         {children}
       </main>
     </div>

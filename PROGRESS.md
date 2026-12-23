@@ -2,6 +2,18 @@
 
 ## Done
 
+### Rule pictures, a living sky and walking between pages (2026-12-23)
+
+- Each rule is a card that reads "when this, then that", with a drawing for every condition and action
+  (`components/rule-art.tsx`; `lib/rule-picture.ts` picks the drawing). The wording is unchanged.
+- The sky has drifting clouds, a swaying kite and birds now and then. In light mode it follows the
+  viewer's clock: pale in the morning, golden before sunset.
+- Empty pages show a closed shop with a sleeping cat, or an empty letterbox. The cat also sleeps on the
+  overview when no order is waiting. A shutter rolls up while the overview loads.
+- Moving between dashboard pages walks along the street, in the direction of the menu (`lib/walk.ts`).
+- "Reduce motion" turns all of this movement off.
+- Fixed: the browser tab could show the site's name instead of the page's after moving between pages.
+
 ### The order page as a road (2026-12-23)
 
 - An order opens onto one road (`components/order-road.tsx`): the shop, a scale showing the score, a

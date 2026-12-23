@@ -6,7 +6,7 @@ import type {
   OrderListResponse,
   PincodeHeatmap as Heatmap,
 } from "@ordershield/shared";
-import { ArrowRight, Map, Store } from "lucide-react";
+import { ArrowRight, Map } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useRef, useState } from "react";
 import { BarList, DailyChart, Sparkline, TableToggle } from "../../../components/charts";
@@ -15,6 +15,7 @@ import { FlowChart } from "../../../components/flow-chart";
 import { usePageTitle } from "../../../components/page-header";
 import { Parcel, Stamp } from "../../../components/parcel";
 import { ParcelLabel } from "../../../components/parcel-label";
+import { QuietShop, ShopOpening } from "../../../components/quiet-street";
 import { RiskMap } from "../../../components/risk-map";
 import { type CourierTrip, Scene, Street } from "../../../components/street";
 import { Tween } from "../../../components/tween";
@@ -70,10 +71,10 @@ export default function OverviewPage() {
         <ErrorNote>{overview.error}</ErrorNote>
       </div>
       {!o ? (
-        overview.loading && <OverviewSkeleton />
+        overview.loading && <ShopOpening label="Opening the shop" />
       ) : o.orders.total === 0 ? (
         <Empty
-          icon={Store}
+          art={<QuietShop />}
           title={`No orders in the last ${days} days`}
           action={
             <Link href="/integrations" className={buttonClass()}>
@@ -130,6 +131,7 @@ function Opening(props: {
         <Street
           block="home"
           courier
+          asleep={held === 0}
           trip={props.trip}
           className={`absolute bottom-(--foot) right-0 h-(--street) max-w-none max-sm:-right-16 ${held === 0 ? "[--loaded:0]" : ""}`}
         />
@@ -140,7 +142,7 @@ function Opening(props: {
           {held === undefined
             ? "Today on your doorstep"
             : held === 0
-              ? "Nothing is waiting for you."
+              ? "Nothing is waiting."
               : `${count(held)} ${held === 1 ? "order waits" : "orders wait"} for your decision.`}
         </h1>
         <p className="mt-5 max-w-[34ch] text-lg leading-relaxed text-ink-2">
@@ -506,19 +508,5 @@ function Savings({ o }: { o: AnalyticsOverview }) {
         />
       </div>
     </section>
-  );
-}
-
-function OverviewSkeleton() {
-  return (
-    <div
-      role="status"
-      aria-label="Loading overview"
-      className="mt-20 grid grid-cols-2 gap-8 lg:grid-cols-4"
-    >
-      {[0, 1, 2, 3].map((i) => (
-        <Skeleton key={i} className="h-44 rounded-[1.75rem]" />
-      ))}
-    </div>
   );
 }
