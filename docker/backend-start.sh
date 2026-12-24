@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the API, the worker and the risk service together. If one stops, the container stops, so the
+# Starts the API, the worker, the risk service and the job queue together. If one stops, the container stops, so the
 # host restarts all of them.
 set -euo pipefail
 
@@ -16,12 +16,20 @@ if ! node packages/db/dist/pending-migrations.js; then
 fi
 
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT TERM INT
+pids=()
+if [ -z "${REDIS_URL:-}" ]; then
+  # In memory only: the worker re-queues unscored orders after a restart, other waiting jobs are lost.
+  export REDIS_URL=redis://127.0.0.1:6379
+  redis-server --bind 127.0.0.1 --save "" --appendonly no --dir /tmp \
+    --maxmemory 40mb --maxmemory-policy noeviction &
+  pids+=("$!")
+fi
 node apps/api/dist/main.js &
-api=$!
+pids+=("$!")
 /venv/bin/python -m ordershield_risk &
-risk=$!
+pids+=("$!")
 node apps/worker/dist/main.js &
-worker=$!
+pids+=("$!")
 
 if [ -n "${DEMO_VIEWER_EMAIL:-}" ]; then
   (
@@ -32,5 +40,5 @@ if [ -n "${DEMO_VIEWER_EMAIL:-}" ]; then
   ) &
 fi
 
-wait -n "$api" "$risk" "$worker"
+wait -n "${pids[@]}"
 exit 1

@@ -6,7 +6,7 @@
 
 - The code is on GitHub and its CI passes. The demo is prepared for three free plans (Vercel, Render,
   Neon), with steps and limits in `docs/free-hosting.md`. Not deployed yet.
-- `docker/backend.Dockerfile` runs the api, worker and risk service in one container. `render.yaml` and
+- `docker/backend.Dockerfile` runs the api, worker, risk service and Redis in one container. `render.yaml` and
   `apps/web/vercel.json` hold the settings. Tested locally with 512 MB of memory and 0.1 CPU.
 - The browser reaches the API through the web app (`/backend`), with `PUBLIC_BASE_PATH` for the cookies.
 - On every start the demo adds the synthetic orders missing since the last one (`src/demo/fill.ts`).

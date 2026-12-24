@@ -1,13 +1,6 @@
 # Free backend for the public demo; see docs/free-hosting.md. Render asks for the values marked
 # "sync: false" and generates the other secrets itself.
 services:
-  - type: keyvalue
-    name: ordershield-queue
-    plan: free
-    region: singapore
-    maxmemoryPolicy: noeviction
-    ipAllowList: [] # private network only
-
   - type: web
     name: ordershield-api
     runtime: docker
@@ -19,8 +12,6 @@ services:
       - { key: NODE_ENV, value: production }
       - { key: DATABASE_URL, sync: false }
       - { key: WEB_ORIGIN, sync: false }
-      - key: REDIS_URL
-        fromService: { type: keyvalue, name: ordershield-queue, property: connectionString }
       - { key: PUBLIC_BASE_PATH, value: /backend }
       - { key: TRUST_PROXY, value: "2" }
       - { key: ORDERS_CONCURRENCY, value: "2" }
