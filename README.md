@@ -123,4 +123,4 @@ For Grafana on <http://localhost:3001>, add `--profile monitoring` to `docker co
 - Not used by a real store yet. Risk weights and rule thresholds are starting assumptions.
 - WhatsApp and SMS messages are recorded, not sent, unless Twilio credentials are configured.
 - The Razorpay integration is unit-tested; it has not been run against Razorpay's test mode yet.
-- Deploying to a single server is described in [docs/deployment.md](docs/deployment.md).
+- Two ways to deploy: [one server](docs/deployment.md), or [free plans](docs/free-hosting.md) for the demo.

@@ -45,6 +45,8 @@ const EnvSchema = z
      * in production); "razorpay" needs test- or live-mode keys from the Razorpay dashboard.
      */
     PAYMENT_PROVIDER: z.enum(["mock", "razorpay"]).default("mock"),
+    /** Lets a public demo use the mock provider in production. Never set it where orders are real. */
+    ALLOW_MOCK_PAYMENTS: booleanFromString,
     RAZORPAY_KEY_ID: z.string().optional(),
     RAZORPAY_KEY_SECRET: z.string().optional(),
     /** Secret set on the Razorpay webhook (Dashboard > Webhooks), for X-Razorpay-Signature. */
@@ -69,6 +71,14 @@ const EnvSchema = z
     RATE_LIMIT_WEBHOOK_PER_MINUTE: z.coerce.number().int().min(0).default(6000),
     /** Reverse-proxy hops in front of the API (for the client IP used by rate limits). */
     TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+    /**
+     * Path the browser reaches this API under, when the web app proxies it (e.g. "/backend").
+     * Empty when the API has its own host.
+     */
+    PUBLIC_BASE_PATH: z
+      .string()
+      .regex(/^(\/[\w-]+)*$/, 'must be empty or like "/backend"')
+      .default(""),
     /** Send cookies only over HTTPS. Defaults to true in production. */
     COOKIE_SECURE: booleanFromString,
   })
@@ -96,7 +106,11 @@ const EnvSchema = z
         message: "PAYMENT_PROVIDER=razorpay needs RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET",
       });
     }
-    if (env.PAYMENT_PROVIDER === "mock" && env.NODE_ENV === "production") {
+    if (
+      env.PAYMENT_PROVIDER === "mock" &&
+      env.NODE_ENV === "production" &&
+      !env.ALLOW_MOCK_PAYMENTS
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["PAYMENT_PROVIDER"],

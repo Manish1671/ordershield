@@ -58,4 +58,23 @@ describe("PAYMENT_PROVIDER", () => {
       }),
     ).toThrow(/mock payment provider/);
   });
+
+  it("allows practice payments in production only when asked to", () => {
+    const production = {
+      NODE_ENV: "production",
+      JWT_ACCESS_SECRET: "a-real-secret-that-is-long-enough-000000",
+      DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+    };
+    expect(() => loadConfig(production)).toThrow(/mock payment provider/);
+    expect(() => loadConfig({ ...production, ALLOW_MOCK_PAYMENTS: "false" })).toThrow();
+    expect(loadConfig({ ...production, ALLOW_MOCK_PAYMENTS: "true" }).PAYMENT_PROVIDER).toBe(
+      "mock",
+    );
+  });
+
+  it("accepts a base path only in the form the cookies need", () => {
+    expect(loadConfig({}).PUBLIC_BASE_PATH).toBe("");
+    expect(loadConfig({ PUBLIC_BASE_PATH: "/backend" }).PUBLIC_BASE_PATH).toBe("/backend");
+    expect(() => loadConfig({ PUBLIC_BASE_PATH: "backend/" })).toThrow();
+  });
 });

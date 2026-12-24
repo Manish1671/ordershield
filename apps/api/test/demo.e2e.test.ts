@@ -3,7 +3,7 @@ import type { PrismaClient } from "@ordershield/db";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { APP_CONFIG, type AppConfig } from "../src/config";
-import { createTestApp, signupAgent } from "./support/app";
+import { createTestApp, setCookies, signupAgent } from "./support/app";
 import { systemClient } from "./support/factories";
 
 describe("public demo", () => {
@@ -48,6 +48,11 @@ describe("public demo", () => {
     const visitor = request.agent(app.getHttpServer());
     const res = await visitor.post("/auth/demo").expect(200);
     expect(res.body).toMatchObject({ user: { role: "VIEWER" }, brand: { id: brandId } });
+
+    // Behind the web app's /backend path, the browser must send the refresh cookie back there.
+    config.PUBLIC_BASE_PATH = "/backend";
+    expect(setCookies(await enter().expect(200)).os_refresh).toContain("Path=/backend/auth;");
+    config.PUBLIC_BASE_PATH = "";
 
     const rules = await visitor.get("/rules").expect(200);
     for (const path of ["/orders", "/messages", "/analytics/overview", "/settings", "/stores"]) {

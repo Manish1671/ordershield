@@ -2,6 +2,17 @@
 
 ## Done
 
+### Free hosting for the demo (2026-12-24)
+
+- The code is on GitHub and its CI passes. The demo is prepared for three free plans (Vercel, Render,
+  Neon), with steps and limits in `docs/free-hosting.md`. Not deployed yet.
+- `docker/backend.Dockerfile` runs the api, worker and risk service in one container. `render.yaml` and
+  `apps/web/vercel.json` hold the settings. Tested locally with 512 MB of memory and 0.1 CPU.
+- The browser reaches the API through the web app (`/backend`), with `PUBLIC_BASE_PATH` for the cookies.
+- On every start the demo adds the synthetic orders missing since the last one (`src/demo/fill.ts`).
+- `ALLOW_MOCK_PAYMENTS` lets a demo use practice payments in production; without it the API still
+  refuses to start with the mock provider.
+
 ### Public demo, ready to go live (2026-12-23)
 
 - "See the live demo" (`POST /auth/demo`) signs a visitor in to the demo brand as a VIEWER, with no

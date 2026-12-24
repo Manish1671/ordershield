@@ -293,7 +293,7 @@ function ApiKeys() {
 }
 
 function SendAnOrder() {
-  const code = webhookExample(API_URL);
+  const code = webhookExample(new URL(API_URL, window.location.origin).href.replace(/\/$/, ""));
   return (
     <Card
       className="mt-5"

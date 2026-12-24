@@ -1,0 +1,35 @@
+# Free backend for the public demo; see docs/free-hosting.md. Render asks for the values marked
+# "sync: false" and generates the other secrets itself.
+services:
+  - type: keyvalue
+    name: ordershield-queue
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: [] # private network only
+
+  - type: web
+    name: ordershield-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./docker/backend.Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: DATABASE_URL, sync: false }
+      - { key: WEB_ORIGIN, sync: false }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: ordershield-queue, property: connectionString }
+      - { key: PUBLIC_BASE_PATH, value: /backend }
+      - { key: TRUST_PROXY, value: "2" }
+      - { key: ORDERS_CONCURRENCY, value: "2" }
+      - { key: JWT_ACCESS_SECRET, generateValue: true }
+      - { key: LINK_SIGNING_SECRET, generateValue: true }
+      - { key: DATA_ENCRYPTION_KEY, generateValue: true }
+      # Practice payments only: every order on this server is synthetic.
+      - { key: PAYMENT_PROVIDER, value: mock }
+      - { key: ALLOW_MOCK_PAYMENTS, value: "true" }
+      - { key: DEMO_VIEWER_EMAIL, value: visitor@demo.ordershield.test }
+      - { key: SEED_OWNER_EMAIL, value: owner@demo.ordershield.test }
+      - { key: SEED_OWNER_PASSWORD, generateValue: true }

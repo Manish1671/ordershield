@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd ../.. && pnpm install --frozen-lockfile --filter @ordershield/web... --filter ordershield",
+  "buildCommand": "cd ../.. && pnpm turbo run build --filter=@ordershield/web",
+  "build": {
+    "env": {
+      "NEXT_PUBLIC_API_URL": "/backend",
+      "NEXT_PUBLIC_DEMO": "true"
+    }
+  }
+}
