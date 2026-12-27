@@ -3,8 +3,9 @@ import type { PrismaClient } from "@ordershield/db";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { APP_CONFIG, type AppConfig } from "../src/config";
+import { repointLinks } from "../src/demo/links";
 import { createTestApp, setCookies, signupAgent } from "./support/app";
-import { systemClient } from "./support/factories";
+import { seedBrand, systemClient } from "./support/factories";
 
 describe("public demo", () => {
   let app: INestApplication;
@@ -70,5 +71,33 @@ describe("public demo", () => {
     await visitor.post(`/stores/${id}/rotate-secret`).expect(403);
     await visitor.post(`/orders/${id}/review`).send({}).expect(403);
     await visitor.put(`/orders/${id}/outcome`).send({}).expect(403);
+  });
+
+  it("repoints stored customer links when the web app's address changes, for its own brand only", async () => {
+    const [demo, other] = [
+      await seedBrand(prisma, "links"),
+      await seedBrand(prisma, "links-other"),
+    ];
+    const old = "Confirm: https://old.example.test/v/abc_-1 Shop: https://shop.example.test/help";
+    const add = ({ brand, order }: typeof demo) =>
+      prisma.message.create({
+        data: {
+          brandId: brand.id,
+          orderId: order.id,
+          channel: "WHATSAPP",
+          recipient: "+919000000000",
+          purpose: "verification",
+          body: old,
+          provider: "log",
+        },
+      });
+    const [mine, theirs] = [await add(demo), await add(other)];
+    const body = async (id: string) =>
+      (await prisma.message.findUniqueOrThrow({ where: { id } })).body;
+
+    expect(await repointLinks(prisma, demo.brand.id, "https://new.example.test")).toBe(1);
+    expect(await body(mine.id)).toBe(old.replace("old.example", "new.example"));
+    expect(await body(theirs.id)).toBe(old);
+    expect(await repointLinks(prisma, demo.brand.id, "https://new.example.test")).toBe(0);
   });
 });

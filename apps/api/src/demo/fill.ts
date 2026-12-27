@@ -10,6 +10,7 @@ import { generateApiKey } from "../api-keys/api-key-format";
 import { SecretBox } from "../common/secret-box";
 import { loadConfig } from "../config";
 import { newWebhookSecret } from "../stores/stores.service";
+import { repointLinks } from "./links";
 import { fillPlan } from "./plan";
 import { DEMO_SLUG, seedDemo } from "./seed-demo";
 
@@ -23,6 +24,11 @@ async function main(): Promise<void> {
     const viewer = { email: config.DEMO_VIEWER_EMAIL ?? "" };
     if (!(await prisma.user.findUnique({ where: viewer }))) await seedDemo(prisma);
     const brand = await prisma.brand.findUniqueOrThrow({ where: { slug: DEMO_SLUG } });
+    const { PUBLIC_WEB_URL } = process.env;
+    if (PUBLIC_WEB_URL) {
+      const repointed = await repointLinks(prisma, brand.id, PUBLIC_WEB_URL);
+      if (repointed) console.log(`Pointed ${repointed} customer links at ${PUBLIC_WEB_URL}`);
+    }
     const newest = await prisma.order.findFirst({
       where: { brandId: brand.id },
       orderBy: { placedAt: "desc" },
