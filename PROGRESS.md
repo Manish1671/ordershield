@@ -22,8 +22,7 @@
 - `pnpm db:seed` creates the view-only user, and runs in production unless given the example password.
 - The production stack has a `simulator` tool. `sim respond` waits when the API rate limits it.
 - Rehearsed the steps in `docs/deployment.md` on this machine with a throwaway copy of the production
-  stack: 200 synthetic orders, HTTPS, demo entry over the API. Live since 2026-12-27 at
-  https://ordershield-pi.vercel.app.
+  stack: 200 synthetic orders, HTTPS, demo entry over the API. Not deployed yet.
 
 ### Rule pictures, a living sky and walking between pages (2026-12-23)
 
@@ -118,8 +117,7 @@
   the mock provider, cancel or ignore) from documented assumptions, so the funnel has data.
 - **Production stack:** `docker-compose.prod.yml` + Caddy (HTTPS, only ports 80/443 public, required
   secrets without defaults). Checked on this machine with `*.localhost` domains: HTTPS login page,
-  Secure cookies, `/metrics` hidden, 20 synthetic orders processed without errors. Live since 2026-12-27 at
-  https://ordershield-pi.vercel.app.
+  Secure cookies, `/metrics` hidden, 20 synthetic orders processed without errors. Not deployed yet.
 - **Docs:** README with screenshots, `docs/architecture.md`, `docs/deployment.md`.
 
 ### Phase 9: Testing, load testing, observability, CI (2026-12-23)
