@@ -5,7 +5,8 @@
 ### Free hosting for the demo (2026-12-24)
 
 - The code is on GitHub and its CI passes. The demo is prepared for three free plans (Vercel, Render,
-  Neon), with steps and limits in `docs/free-hosting.md`. Not deployed yet.
+  Neon), with steps and limits in `docs/free-hosting.md`. Live since 2026-12-27 at
+  https://ordershield-pi.vercel.app.
 - `docker/backend.Dockerfile` runs the api, worker, risk service and Redis in one container. `render.yaml` and
   `apps/web/vercel.json` hold the settings. Tested locally with 512 MB of memory and 0.1 CPU.
 - The browser reaches the API through the web app (`/backend`), with `PUBLIC_BASE_PATH` for the cookies.
@@ -21,7 +22,8 @@
 - `pnpm db:seed` creates the view-only user, and runs in production unless given the example password.
 - The production stack has a `simulator` tool. `sim respond` waits when the API rate limits it.
 - Rehearsed the steps in `docs/deployment.md` on this machine with a throwaway copy of the production
-  stack: 200 synthetic orders, HTTPS, demo entry over the API. Not deployed yet.
+  stack: 200 synthetic orders, HTTPS, demo entry over the API. Live since 2026-12-27 at
+  https://ordershield-pi.vercel.app.
 
 ### Rule pictures, a living sky and walking between pages (2026-12-23)
 
@@ -116,7 +118,8 @@
   the mock provider, cancel or ignore) from documented assumptions, so the funnel has data.
 - **Production stack:** `docker-compose.prod.yml` + Caddy (HTTPS, only ports 80/443 public, required
   secrets without defaults). Checked on this machine with `*.localhost` domains: HTTPS login page,
-  Secure cookies, `/metrics` hidden, 20 synthetic orders processed without errors. Not deployed yet.
+  Secure cookies, `/metrics` hidden, 20 synthetic orders processed without errors. Live since 2026-12-27 at
+  https://ordershield-pi.vercel.app.
 - **Docs:** README with screenshots, `docs/architecture.md`, `docs/deployment.md`.
 
 ### Phase 9: Testing, load testing, observability, CI (2026-12-23)

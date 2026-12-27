@@ -1,5 +1,8 @@
 # OrderShield
 
+**[Open the live demo](https://ordershield-pi.vercel.app)**: view-only, synthetic data. It runs on free plans, so the first
+visit after a quiet spell can take a minute or two to wake the server.
+
 **Helps Indian online stores ship fewer cash-on-delivery orders that come straight back.**
 
 When a customer refuses a cash-on-delivery (COD) order, the store pays for shipping both ways and earns
