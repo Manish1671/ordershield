@@ -2,6 +2,14 @@
 
 ## Done
 
+### Lost customer messages (2026-12-27)
+
+- Fixed: if the worker stopped between saving "awaiting customer" and queueing the message, the customer
+  was never contacted and nothing picked the order up again. The verification is now saved in the same
+  transaction as the order, and the sweeper queues first messages that were lost
+  (`ordershield_verifications_swept_total`).
+- `test/lost-message.test.ts` reproduces both failure points; it failed on the old code. 303 tests pass.
+
 ### Free hosting for the demo (2026-12-24)
 
 - The code is on GitHub and its CI passes. The demo is prepared for three free plans (Vercel, Render,
@@ -338,6 +346,8 @@ test mode, fill the demo and schedule the simulator, record a short demo video.
 
 ## Known issues
 
+- If Redis loses its data after a customer was messaged, that order's reminders and expiry are lost and it
+  waits until someone acts. The free demo is affected: its Redis starts empty each time it wakes.
 - Live updates are polling (8 to 30 seconds), not a push connection.
 - The messages sent to customers are still English only; just the page behind the link has Hindi. The
   Hindi text has not been reviewed by a professional translator.
@@ -429,3 +439,4 @@ test mode, fill the demo and schedule the simulator, record a short demo video.
 | 2026-12-23 | India shown as a tile map, not outlines                                       | Small states and union territories stay readable, and there is no boundary file to license.                              |
 | 2026-12-23 | Charts and animation without a library                                        | They are few and specific; plain SVG and CSS keep the bundle small and follow the theme tokens.                          |
 | 2026-12-23 | Illustration drawn in code instead of photos                                  | Stays sharp, follows the theme, has no licence to track and needs no image downloads.                                    |
+| 2026-12-27 | Pending verifications act as the outbox                                       | No extra table: the row already says a message is owed, and fixed job ids make queueing it again safe.                   |

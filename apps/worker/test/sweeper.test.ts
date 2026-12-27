@@ -6,6 +6,7 @@ import { type Queue, Worker } from "bullmq";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadConfig, redisConnectionFromUrl } from "../src/config";
 import { SystemProcessor } from "../src/queues/system.processor";
+import { VerificationService } from "../src/verification/verification.service";
 import { createWorkerTestModule, FakeRiskClient, seedBrand, systemClient } from "./support";
 
 describe("stuck-order sweeper", () => {
@@ -16,10 +17,17 @@ describe("stuck-order sweeper", () => {
 
   beforeAll(async () => {
     prisma = systemClient();
-    ({ moduleRef } = await createWorkerTestModule(new FakeRiskClient()));
+    const created = await createWorkerTestModule(new FakeRiskClient());
+    ({ moduleRef } = created);
+    const { messagesQueue } = created;
     ordersQueue = moduleRef.get<Queue>(getQueueToken(QUEUES.orders));
     await ordersQueue.obliterate({ force: true });
-    sweeper = new SystemProcessor(prisma, ordersQueue);
+    sweeper = new SystemProcessor(
+      prisma,
+      ordersQueue,
+      messagesQueue,
+      moduleRef.get(VerificationService),
+    );
   });
 
   afterAll(async () => {

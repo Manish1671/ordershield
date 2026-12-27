@@ -50,6 +50,17 @@ answers the store. The job goes through when Redis returns, and a sweeper re-que
 unscored for two minutes. The rate limiter lets requests through while Redis is down: losing orders would
 be worse.
 
+### No order waits on a message that was never sent
+
+PostgreSQL and Redis cannot commit together, so a crash between them could leave an order waiting on a
+customer nobody contacted. The verification is therefore saved in the same transaction as the order's new
+status and doubles as an outbox: while it is `PENDING`, the sweeper checks each minute that its message is
+queued, and queues it again if it was lost. Fixed job ids keep that from adding a second message.
+
+_Trade-off:_ sending is at least once. A crash after the provider accepts a message but before it is
+recorded sends it again. Jobs already delayed in Redis (reminders, expiry) still depend on Redis keeping
+its data.
+
 ### Rules first, model in shadow
 
 The rule-based score is explainable and works for a new brand with no history. The logistic regression is

@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { InjectQueue } from "@nestjs/bullmq";
 import type { TenantPrisma } from "@ordershield/db";
 import {
+  type BrandSettings,
   JOBS,
   parseBrandSettings,
   QUEUES,
@@ -15,7 +16,10 @@ import { MESSAGE_PROVIDERS, type ProviderRegistry } from "../messaging/providers
 import { verificationMessage } from "../messaging/templates";
 import { tokenHash, verificationToken, verificationUrl } from "./links";
 
-export interface StartVerificationInput {
+/** The client inside a tenant-scoped `$transaction` callback. */
+export type TenantTransaction = Parameters<Parameters<TenantPrisma["$transaction"]>[0]>[0];
+
+export interface NewVerification {
   orderId: string;
   actionId: string | null;
   channel: VerificationChannel | null;
@@ -24,6 +28,9 @@ export interface StartVerificationInput {
 }
 
 const OPEN = ["PENDING", "SENT"] as const;
+
+/** Job id of a verification's first message; the sweeper looks for it. */
+export const sendJobId = (verificationId: string): string => `send-${verificationId}`;
 
 /**
  * Customer verification lifecycle on the worker side: create the request, send the first
@@ -41,13 +48,13 @@ export class VerificationService {
     @InjectQueue(QUEUES.messages) private readonly messages: Queue,
   ) {}
 
-  /** Creates the verification and queues its first message, reminders and expiry. */
-  async start(brandId: string, input: StartVerificationInput): Promise<string> {
-    const brand = await this.db.brand.findFirstOrThrow({ select: { settings: true } });
-    const settings = parseBrandSettings(brand.settings);
-    const expiresAt = new Date(Date.now() + settings.expiryHours * 3_600_000);
-
-    const verification = await this.db.verification.create({
+  /**
+   * Saves the verification. Pass the transaction that moves the order to AWAITING_CUSTOMER, so an
+   * order can never wait on a verification that does not exist. Call `schedule` after the commit.
+   */
+  async create(tx: TenantTransaction, brandId: string, input: NewVerification): Promise<string> {
+    const settings = await this.settings(tx);
+    const verification = await tx.verification.create({
       data: {
         brandId,
         orderId: input.orderId,
@@ -57,34 +64,50 @@ export class VerificationService {
         tokenHash: `pending-${input.orderId}-${Date.now()}`,
         requiresAddressFix: input.requiresAddressFix,
         prepaidDiscountPaise: input.prepaidDiscountPaise,
-        expiresAt,
+        expiresAt: new Date(Date.now() + settings.expiryHours * 3_600_000),
       },
       select: { id: true },
     });
     const token = verificationToken(this.config.LINK_SIGNING_SECRET, verification.id);
-    await this.db.verification.update({
+    await tx.verification.update({
       where: { id: verification.id },
       data: { tokenHash: tokenHash(token) },
     });
-
-    const job: VerificationJob = { brandId, verificationId: verification.id };
-    await this.messages.add(JOBS.sendVerification, job, {
-      jobId: `send-${verification.id}`,
-    });
-    for (const [i, minutes] of settings.reminderMinutes.entries()) {
-      const delay = minutes * 60_000;
-      if (Date.now() + delay < expiresAt.getTime()) {
-        await this.messages.add(JOBS.sendReminder, job, {
-          jobId: `reminder-${verification.id}-${i + 1}`,
-          delay,
-        });
-      }
-    }
-    await this.messages.add(JOBS.expireVerification, job, {
-      jobId: `expire-${verification.id}`,
-      delay: Math.max(0, expiresAt.getTime() - Date.now()),
-    });
     return verification.id;
+  }
+
+  /**
+   * Queues the first message, reminders and expiry, all or none of them. Job ids are fixed, so
+   * calling it again only adds what is missing.
+   */
+  async schedule(verificationId: string): Promise<void> {
+    const { brandId, expiresAt } = await this.db.verification.findUniqueOrThrow({
+      where: { id: verificationId },
+      select: { brandId: true, expiresAt: true },
+    });
+    const { reminderMinutes } = await this.settings(this.db);
+    const untilExpiry = Math.max(0, expiresAt.getTime() - Date.now());
+    const data: VerificationJob = { brandId, verificationId };
+    await this.messages.addBulk([
+      { name: JOBS.sendVerification, data, opts: { jobId: sendJobId(verificationId) } },
+      ...reminderMinutes
+        .map((minutes, i) => ({
+          name: JOBS.sendReminder,
+          data,
+          opts: { jobId: `reminder-${verificationId}-${i + 1}`, delay: minutes * 60_000 },
+        }))
+        .filter((job) => job.opts.delay < untilExpiry),
+      {
+        name: JOBS.expireVerification,
+        data,
+        opts: { jobId: `expire-${verificationId}`, delay: untilExpiry },
+      },
+    ]);
+  }
+
+  private async settings(db: Pick<TenantTransaction, "brand">): Promise<BrandSettings> {
+    const brand = await db.brand.findFirstOrThrow({ select: { settings: true } });
+    return parseBrandSettings(brand.settings);
   }
 
   /** Sends the first message or a reminder, unless the customer already answered. */
@@ -184,8 +207,7 @@ export class VerificationService {
       select: { id: true, brandId: true, orderId: true, status: true },
     });
     if (!v || !OPEN.includes(v.status as (typeof OPEN)[number])) return false;
-    const brand = await this.db.brand.findFirstOrThrow({ select: { settings: true } });
-    const { onExpiry } = parseBrandSettings(brand.settings);
+    const { onExpiry } = await this.settings(this.db);
     const orderStatus =
       onExpiry === "CANCEL" ? "CANCELLED" : onExpiry === "APPROVE" ? "APPROVED" : "ON_HOLD";
 

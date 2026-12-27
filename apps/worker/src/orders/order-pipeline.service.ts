@@ -111,13 +111,13 @@ export class OrderPipeline {
     );
     const discount = prepaid ? prepaidDiscountPaise(prepaid.action, order.amountPaise) : null;
 
-    const verifyActionId = await this.db.$transaction(async (tx) => {
+    const verificationId = await this.db.$transaction(async (tx) => {
       // Another worker may have handled this order concurrently: only proceed from RECEIVED.
       const moved = await tx.order.updateMany({
         where: { id: order.id, status: "RECEIVED" },
         data: { status },
       });
-      if (moved.count === 0) return undefined;
+      if (moved.count === 0) return null;
 
       let firstCustomerActionId: string | null = null;
       for (const planned of evaluation.actions) {
@@ -162,22 +162,36 @@ export class OrderPipeline {
           },
         },
       });
-      return firstCustomerActionId;
+
+      if (evaluation.decision !== "AWAIT_CUSTOMER") return null;
+      const verify = evaluation.actions.find(
+        (a) => a.execute && a.action.type === "REQUIRE_VERIFICATION",
+      );
+      return this.verifications.create(tx, order.brandId, {
+        orderId: order.id,
+        actionId: firstCustomerActionId,
+        channel:
+          verify?.action.type === "REQUIRE_VERIFICATION" ? (verify.action.channel ?? null) : null,
+        requiresAddressFix: evaluation.actions.some(
+          (a) => a.execute && a.action.type === "REQUEST_ADDRESS_FIX",
+        ),
+        prepaidDiscountPaise: discount,
+      });
     });
 
-    if (evaluation.decision !== "AWAIT_CUSTOMER" || verifyActionId === undefined) return null;
-    const verify = evaluation.actions.find(
-      (a) => a.execute && a.action.type === "REQUIRE_VERIFICATION",
-    );
-    return this.verifications.start(order.brandId, {
-      orderId: order.id,
-      actionId: verifyActionId,
-      channel:
-        verify?.action.type === "REQUIRE_VERIFICATION" ? (verify.action.channel ?? null) : null,
-      requiresAddressFix: evaluation.actions.some(
-        (a) => a.execute && a.action.type === "REQUEST_ADDRESS_FIX",
-      ),
-      prepaidDiscountPaise: discount,
-    });
+    if (verificationId) await this.schedule(verificationId);
+    return verificationId;
+  }
+
+  /**
+   * The decision is already saved, so a queue failure must not fail (and re-score) the order: the
+   * verification stays PENDING and the sweeper queues its messages later.
+   */
+  private async schedule(verificationId: string): Promise<void> {
+    try {
+      await this.verifications.schedule(verificationId);
+    } catch (error) {
+      this.logger.error(`Could not queue messages for ${verificationId}: ${String(error)}`);
+    }
   }
 }

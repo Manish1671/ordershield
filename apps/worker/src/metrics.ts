@@ -20,6 +20,12 @@ export const ordersSwept = new Counter({
   registers: [registry],
 });
 
+export const verificationsSwept = new Counter({
+  name: "ordershield_verifications_swept_total",
+  help: "Verifications whose message jobs were lost and that the sweeper queued again",
+  registers: [registry],
+});
+
 /** Publishes how many jobs each queue holds by state, read from Redis at scrape time. */
 export function trackQueueDepth(queues: readonly Queue[], target: Registry = registry): void {
   new Gauge({
