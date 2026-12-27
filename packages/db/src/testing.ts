@@ -19,8 +19,7 @@ export function testDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
 
 /**
  * Creates the test database if needed and applies all migrations to it. Safe to run from
- * several test processes at once: CREATE DATABASE races are tolerated and Prisma Migrate takes
- * an advisory lock.
+ * several test processes at once: an advisory lock makes them take turns.
  */
 export async function prepareTestDatabase(testUrl = testDatabaseUrl()): Promise<void> {
   const url = new URL(testUrl);
@@ -37,18 +36,19 @@ export async function prepareTestDatabase(testUrl = testDatabaseUrl()): Promise<
     );
   }
   try {
+    // Released when the connection ends.
+    await client.query("SELECT pg_advisory_lock(hashtext($1))", [`prepare ${dbName}`]);
     const exists = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [dbName]);
     if (exists.rowCount === 0) {
-      await client
-        .query(`CREATE DATABASE "${dbName.replace(/"/g, "")}"`)
-        .catch((error: { code?: string }) => {
-          if (error.code !== "42P04") throw error; // 42P04: created concurrently by another run
-        });
+      await client.query(`CREATE DATABASE "${dbName.replace(/"/g, "")}"`);
     }
+    migrate(testUrl);
   } finally {
     await client.end();
   }
+}
 
+function migrate(testUrl: string): void {
   const dbPackageDir = join(__dirname, "..");
   const require = createRequire(join(dbPackageDir, "package.json"));
   const prismaCli = join(dirname(require.resolve("prisma/package.json")), "build", "index.js");
